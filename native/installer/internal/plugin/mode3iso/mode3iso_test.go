@@ -198,6 +198,8 @@ type fake struct {
 	tmpls    map[string]string
 	// actors are the actors the ate API holds, each running on pod-1.
 	actors map[string]bool
+	// helm maps a DaemonSet in ate-system to the Helm release that owns it.
+	helm map[string]string
 	// deleted are the counter image tags Remove deleted.
 	deleted []string
 	// fail fails each kubectl call whose arguments start with a key, after
@@ -217,12 +219,17 @@ func testAppliedPool(arch string) string {
 }
 
 func newFake(t *testing.T) *fake {
-	f := &fake{t: t, out: map[string][]string{}, stdin: map[string]string{}, tmpls: map[string]string{}, actors: map[string]bool{}}
-	prevExec, prevDemo, prevInterval, prevHere, prevDelete := plugin.Exec, mode3.Demo, mode3.Interval, createdHere, deleteImage
+	f := &fake{t: t, out: map[string][]string{}, stdin: map[string]string{}, tmpls: map[string]string{}, actors: map[string]bool{}, helm: map[string]string{}}
+	prevExec, prevDemo, prevInterval, prevHere, prevDelete, prevHelm := plugin.Exec, mode3.Demo, mode3.Interval, createdHere, deleteImage, helmRelease
 	t.Cleanup(func() {
-		plugin.Exec, mode3.Demo, mode3.Interval, createdHere, deleteImage = prevExec, prevDemo, prevInterval, prevHere, prevDelete
+		plugin.Exec, mode3.Demo, mode3.Interval, createdHere, deleteImage, helmRelease = prevExec, prevDemo, prevInterval, prevHere, prevDelete, prevHelm
 	})
 	mode3.Interval = 0
+	// An ate-setup install unless a test sets f.helm: no DaemonSet belongs
+	// to a Helm release.
+	helmRelease = func(_ context.Context, _ plugin.Options, name string) (string, error) {
+		return f.helm[name], nil
+	}
 	createdHere = func(context.Context, plugin.Options) (bool, error) { return true, nil }
 	deleteImage = func(_ context.Context, _ io.Writer, o plugin.Options, tag string) error {
 		if o.Cluster != "c1" {
@@ -633,5 +640,92 @@ func TestRemove(t *testing.T) {
 	f.out["get nodes -l karpenter.sh/nodepool=ate-isolated"] = []string{"node/i1\n"}
 	if err := remove(context.Background(), io.Discard, testOptions(t, true)); err == nil || !strings.Contains(err.Error(), "still there after 10 minutes: node/i1") {
 		t.Errorf("nodes stay: %v", err)
+	}
+}
+
+// On a control plane the Helm charts installed, deploy leaves atelet-iso to
+// the release, under either NITRO_COMPUTE, and names the fix when the
+// release lacks it.
+func TestDeployHelm(t *testing.T) {
+	setup := func(f *fake, mode string) {
+		if mode == "auto-mode" {
+			// Auto Mode's own RuntimeClass; node-group reads it as JSON and
+			// makes it when there is none.
+			f.out["get runtimeclass isolated-sandbox"] = []string{"sandbox"}
+		}
+		f.out["get nodepool general-purpose"] = []string{testGeneralPurpose}
+		f.out["get nodeclass default"] = []string{testNodeClass}
+		f.out["get nodes -l ate.dev/pool=nitro"] = []string{nodeList(nitroNode("n1", "arm64", "2", true))}
+	}
+	for _, c := range []struct {
+		name string
+		o    func(*testing.T) plugin.Options
+	}{
+		{"auto-mode", func(t *testing.T) plugin.Options { return testOptions(t, true) }},
+		{"node-group", testOptionsNodeGroup},
+	} {
+		f := newFake(t)
+		setup(f, c.name)
+		f.helm["atelet"] = "substrate-atelet"
+		var out bytes.Buffer
+		err := deploy(context.Background(), &out, c.o(t))
+		if err == nil || !strings.Contains(err.Error(), "--plugins "+ID) {
+			t.Errorf("%s: deploy without atelet-iso in the release: err = %v", c.name, err)
+		}
+		for _, a := range f.applies {
+			if strings.Contains(a, `"kind":"DaemonSet"`) || strings.Contains(a, CredentialProviderConfigMap) {
+				t.Errorf("%s: applied an atelet copy over a Helm release:\n%s", c.name, a)
+			}
+		}
+
+		f = newFake(t)
+		setup(f, c.name)
+		f.helm["atelet"], f.helm[AteletName] = "substrate-atelet", "substrate-atelet"
+		out.Reset()
+		if err := deploy(context.Background(), &out, c.o(t)); err != nil {
+			t.Fatalf("%s: %v\n%s", c.name, err, out.String())
+		}
+		if !strings.Contains(out.String(), HelmIsoLine+"substrate-atelet") {
+			t.Errorf("%s: output:\n%s", c.name, out.String())
+		}
+		for _, l := range f.log {
+			if l == "kubectl -n ate-system get ds atelet -o json" {
+				t.Errorf("%s: read atelet to copy it, with Helm rendering atelet-iso", c.name)
+			}
+		}
+	}
+}
+
+func TestRemoveHelm(t *testing.T) {
+	f := newFake(t)
+	f.helm[AteletName] = "substrate-atelet"
+	var out bytes.Buffer
+	if err := remove(context.Background(), &out, testOptions(t, true)); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	for _, l := range f.log {
+		if strings.Contains(l, "delete daemonset "+AteletName) || strings.Contains(l, "delete -f -") {
+			t.Errorf("deleted the Helm release's %s: %q", AteletName, l)
+		}
+	}
+}
+
+// needs carries one atelet variant for each NITRO_COMPUTE.
+func TestNeedsAteletVariants(t *testing.T) {
+	n := needs()
+	auto, group := n.AteletVariantsFor(plugin.NitroAutoMode), n.AteletVariantsFor(plugin.NitroNodeGroup)
+	if len(auto) != 1 || auto[0].Pool != PoolValue || auto[0].BinDir != BottlerocketProviderBinDir ||
+		!strings.Contains(auto[0].ConfigYAML, "ecr-credential-provider") || auto[0].ConfigPath != "" {
+		t.Errorf("auto-mode variant = %+v", auto)
+	}
+	if len(group) != 1 || group[0].Pool != NitroPool || group[0].BinDir != AL2023ProviderBinDir ||
+		group[0].ConfigPath != AL2023ProviderConfig || group[0].ConfigYAML != "" {
+		t.Errorf("node-group variant = %+v", group)
+	}
+	if n.Source == nil || *n.Source != *mode3.Needs.Source || !slices.Equal(n.Preview, mode3.Needs.Preview) {
+		t.Errorf("needs %+v drop mode 3's release or gate", n)
+	}
+	if mode3.Needs.AteletVariants != nil {
+		t.Error("needs() changed mode 3's Needs")
 	}
 }

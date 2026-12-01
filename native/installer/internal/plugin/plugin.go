@@ -200,6 +200,35 @@ type Needs struct {
 	// Source, when set, replaces the release. Plugins installed together
 	// must set the same one, or none (Merge).
 	Source *Source
+	// AteletVariants are more atelet DaemonSets a Helm-chart install renders
+	// (the substrate-atelet chart's atelet.variants), for nodes whose image
+	// differs from the node groups'. The ate-setup install ignores them: the
+	// plugin deploys its own copy of atelet there.
+	AteletVariants []AteletVariant
+}
+
+// AteletVariant is one atelet DaemonSet more: atelet-<Name>, on the nodes
+// labeled ate.dev/pool=<Pool>, with the kubelet image credential provider
+// binaries in BinDir and its config either ConfigYAML (rendered into a
+// ConfigMap) or the node's file ConfigPath. NitroCompute, when set, is the
+// NITRO_COMPUTE it is for: the install renders only the variants of its own.
+type AteletVariant struct {
+	Name, NitroCompute, Pool, BinDir, ConfigYAML, ConfigPath string
+}
+
+// AteletVariantsFor are the variants of n for NITRO_COMPUTE nitroCompute
+// (NitroAutoMode when empty).
+func (n Needs) AteletVariantsFor(nitroCompute string) []AteletVariant {
+	if nitroCompute == "" {
+		nitroCompute = NitroAutoMode
+	}
+	var out []AteletVariant
+	for _, v := range n.AteletVariants {
+		if v.NitroCompute == "" || v.NitroCompute == nitroCompute {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // Options is what Deploy, Verify and Remove get.
@@ -576,6 +605,15 @@ func Merge(ps []Plugin) (Needs, error) {
 		n.Preview = append(n.Preview, p.Needs.Preview...)
 		n.CredentialProviders = append(n.CredentialProviders, p.Needs.CredentialProviders...)
 		n.IngressIDs = append(n.IngressIDs, p.Needs.IngressIDs...)
+		for _, v := range p.Needs.AteletVariants {
+			i := slices.IndexFunc(n.AteletVariants, func(h AteletVariant) bool { return h.Name == v.Name && h.NitroCompute == v.NitroCompute })
+			switch {
+			case i < 0:
+				n.AteletVariants = append(n.AteletVariants, v)
+			case n.AteletVariants[i] != v:
+				return Needs{}, fmt.Errorf("plugin %s declares atelet variant %s differently from another plugin", p.ID, v.Name)
+			}
+		}
 		switch s := p.Needs.Source; {
 		case s == nil:
 		case n.Source == nil:

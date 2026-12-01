@@ -80,6 +80,8 @@ func main() {
 		deployCP   = flag.Bool("deploy-control-plane", false, "fetch the tree, add deploy/eks and run ate-setup deploy ate-system, then exit")
 		snapBucket = flag.String("snap-bucket", "", "with --deploy-control-plane: the snapshot bucket")
 		assetBkt   = flag.String("asset-bucket", "", "with --deploy-control-plane: the microVM asset bucket")
+		cpMethod   = flag.String("control-plane-method", "ate-setup", "with --deploy-control-plane: ate-setup (ate-setup deploy ate-system) or helm (Agent Substrate's Helm charts from --charts; RDS only)")
+		chartsDir  = flag.String("charts", "", "with --control-plane-method helm: a checkout of csantanapr/substrate's helm-charts-mode3 branch, holding charts/ and hack/tools/helm")
 		removeCP   = flag.Bool("remove-control-plane", false, "remove Substrate from --cluster with ate-setup delete ate-system, keeping the cluster, then exit")
 		deployDemo = flag.Bool("deploy-demo", false, "deploy the counter demo on --cluster, then exit (with --verify: check it after)")
 		verify     = flag.Bool("verify", false, "check that suspend and resume continue the counter demo on every sandbox class, then exit")
@@ -147,6 +149,7 @@ func main() {
 			SnapBucket: *snapBucket, AssetBucket: *assetBkt, SandboxClasses: state.AteSetupClasses(*classes),
 			Database: *database, TreeRoot: *treeRoot, Overlay: findOverlay(),
 			Plugins: carried, Plugin: pluginOptions(),
+			Method: *cpMethod, Charts: optionalPath(*chartsDir),
 		}
 	}
 	// clusterOptions are the plugin options of --cluster on the --tag
@@ -506,6 +509,14 @@ func loadPluginSettings(cfg state.Config) error {
 		}
 	}
 	return nil
+}
+
+// optionalPath is absPath of a path flag that may be empty, which stays empty.
+func optionalPath(p string) string {
+	if p == "" {
+		return ""
+	}
+	return absPath(p)
 }
 
 func absPath(p string) string {

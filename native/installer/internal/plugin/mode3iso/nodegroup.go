@@ -469,16 +469,7 @@ func deployNodeGroup(ctx context.Context, w io.Writer, o plugin.Options, tree st
 		return err
 	}
 
-	fmt.Fprintln(w, AteletName+" on the nitro nodes")
-	var atelet bytes.Buffer
-	if err := plugin.Kubectl(ctx, w, o, nil, &atelet, "-n", "ate-system", "get", "ds", "atelet", "-o", "json"); err != nil {
-		return err
-	}
-	ds, err := AteletIsoNodeGroup(atelet.Bytes())
-	if err != nil {
-		return err
-	}
-	if err := plugin.Kubectl(ctx, w, o, ds, nil, "apply", "-f", "-"); err != nil {
+	if err := deployAteletIso(ctx, w, o, "nitro", nil, AteletIsoNodeGroup); err != nil {
 		return err
 	}
 	return deployPool(ctx, w, o, tree, pool, arch)

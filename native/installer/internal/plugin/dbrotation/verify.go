@@ -20,6 +20,7 @@ import (
 
 	"github.com/csantanapr/eks-agent-substrate/native/tools/setup-aws/awsload"
 
+	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/helmvalues"
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/plugin"
 )
 
@@ -278,22 +279,70 @@ func (v *verifier) reloaded(ctx context.Context) (string, error) {
 	return d.Spec.Template.Metadata.Annotations[reloadedKey], nil
 }
 
-// envUsers reads ate-api-server-secret-envvars and returns the user of each
-// connection string, key -> user. Its keys must be exactly the two
-// connection strings and the schema, so the raw login fields never land
-// there. The values stay in memory.
+// envUsers reads the Secrets that hold the connection strings and returns the
+// user of each connection string, key -> user: ate-api-server-secret-envvars
+// on an ate-setup install, whose keys must be exactly the two connection
+// strings and the schema, or the two Secrets the substrate chart reads, one
+// key each. So the raw login fields never land there. The values stay in
+// memory.
 func (v *verifier) envUsers(ctx context.Context) (map[string]string, error) {
-	s, err := output(ctx, v.w, v.o, "-n", ateNS, "get", "secret", envSecret, "-o", "json")
+	helm, err := helmInstalled(ctx, v.w, v.o)
 	if err != nil {
 		return nil, err
 	}
-	var sec struct {
-		Data map[string]string `json:"data"`
+	read := func(name string) (map[string]string, error) {
+		s, err := output(ctx, v.w, v.o, "-n", ateNS, "get", "secret", name, "-o", "json")
+		if err != nil {
+			return nil, err
+		}
+		var sec struct {
+			Data map[string]string `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(s), &sec); err != nil {
+			return nil, fmt.Errorf("read Secret %s/%s", ateNS, name)
+		}
+		return sec.Data, nil
 	}
-	if err := json.Unmarshal([]byte(s), &sec); err != nil {
-		return nil, fmt.Errorf("read Secret %s/%s", ateNS, envSecret)
+	if !helm {
+		data, err := read(envSecret)
+		if err != nil {
+			return nil, err
+		}
+		return dsnUsers(data)
 	}
-	return dsnUsers(sec.Data)
+	out := map[string]string{}
+	for _, s := range []struct{ name, key, as string }{
+		{helmvalues.PostgresOwnerSecret, helmvalues.PostgresOwnerKey, ownerDSNKey},
+		{helmvalues.PostgresReadWriteSecret, helmvalues.PostgresReadWriteKey, rwDSNKey},
+	} {
+		data, err := read(s.name)
+		if err != nil {
+			return nil, err
+		}
+		if len(data) != 1 || data[s.key] == "" {
+			return nil, fmt.Errorf("Secret %s/%s has %d keys, want exactly %s", ateNS, s.name, len(data), s.key)
+		}
+		u, err := dsnUser(data[s.key], s.name)
+		if err != nil {
+			return nil, err
+		}
+		out[s.as] = u
+	}
+	return out, nil
+}
+
+// dsnUser is the user of a base64 connection string from Secret name. The
+// error never quotes the value: it holds the password.
+func dsnUser(b64, name string) (string, error) {
+	b, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return "", fmt.Errorf("a connection string in %s is not base64", name)
+	}
+	u, err := url.Parse(strings.TrimSpace(string(b)))
+	if err != nil || u.User == nil || u.User.Username() == "" {
+		return "", fmt.Errorf("a connection string in %s is not a postgres:// URL with a user", name)
+	}
+	return u.User.Username(), nil
 }
 
 // dsnUsers checks the Secret's keys and returns each connection string's user.

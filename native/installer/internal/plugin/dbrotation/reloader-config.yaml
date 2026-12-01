@@ -1,5 +1,7 @@
-# The ESO Reloader Config: when the Secret ate-api-server-secret-envvars
-# changes, roll the ate-api-server Deployment, which reads its connection
+# The ESO Reloader Config: when a Secret ate-api-server reads its connection
+# strings from changes (ate-api-server-secret-envvars on an ate-setup
+# install, substrate-postgres-owner and -readwrite on a Helm one), roll the
+# ate-api-server Deployment, which reads its connection
 # strings only when it starts. The db-rotation plugin applies it as it is.
 #
 # Learn more:
