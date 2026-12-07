@@ -103,6 +103,9 @@ func TestCreateClusterNitroSettingsLeaveTheDefaultAlone(t *testing.T) {
 		}
 	}
 	for _, lt := range plain.lts {
+		if len(lt.versions) == 0 { // EKS's eks-<uuid> copy
+			continue
+		}
 		if d := lt.versions[len(lt.versions)-1]; d.EnclaveOptions != nil {
 			t.Errorf("%s has enclave options", aws.ToString(lt.lt.LaunchTemplateName))
 		}
@@ -117,12 +120,12 @@ func TestCreateClusterNitroSettingsLeaveTheDefaultAlone(t *testing.T) {
 		return run(f, edit...)
 	}
 	a, b := adds(), adds(odd)
-	if !slices.Equal(a.inputs, b.inputs) || !slices.Equal(a.writes, b.writes) || !slices.Equal(a.writes, []string{"CreateLaunchTemplate demo-microvm-nested-virt", "CreateNodegroup microvm", "CreateOrUpdateTags eks-microvm-asg"}) {
+	if !slices.Equal(a.inputs, b.inputs) || !slices.Equal(a.writes, b.writes) || !slices.Equal(withoutEKSTags(a.writes), []string{"CreateLaunchTemplate demo-microvm-nested-virt", "CreateNodegroup microvm", "CreateOrUpdateTags eks-microvm-asg"}) {
 		t.Errorf("adding microvm:\nrequests %v\n      vs %v\nwrites %v vs %v", a.inputs, b.inputs, a.writes, b.writes)
 	}
 	var asg []string
 	for _, in := range a.inputs {
-		if strings.HasPrefix(in, "DescribeAutoScalingGroups ") {
+		if strings.HasPrefix(in, "DescribeAutoScalingGroups {") {
 			asg = append(asg, in)
 		}
 	}
@@ -420,7 +423,7 @@ func TestCreateClusterNitroTemplateDrift(t *testing.T) {
 	if err := clusterTestRun(t, f, false, withNitro).run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"CreateLaunchTemplateVersion demo-nitro-nodes", "CreateNodegroup nitro"}; !slices.Equal(f.writes, want) {
+	if want := []string{"CreateLaunchTemplateVersion demo-nitro-nodes", "CreateNodegroup nitro"}; !slices.Equal(withoutEKSTags(f.writes), want) {
 		t.Errorf("writes %v, want %v", f.writes, want)
 	}
 	if d := latestData(t, f, "demo-nitro-nodes"); d.EnclaveOptions == nil || !aws.ToBool(d.EnclaveOptions.Enabled) {

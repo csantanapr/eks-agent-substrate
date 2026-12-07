@@ -42,22 +42,32 @@ type clusterFake struct {
 	// settings decide (readIn), "<op> <request as JSON>", in order.
 	inputs []string
 
-	vpcs      map[string]*ec2types.Vpc
-	dnsHosts  map[string]bool
-	subnets   map[string]*ec2types.Subnet
-	igws      map[string]*ec2types.InternetGateway
-	eips      map[string]*ec2types.Address
-	nats      map[string]*ec2types.NatGateway
-	rts       map[string]*ec2types.RouteTable
-	sgs       map[string]*ec2types.SecurityGroup
-	acls      map[string]*ec2types.NetworkAcl
-	enis      map[string]*ec2types.NetworkInterface
-	lts       map[string]*fakeLT // by id
-	types     map[string]ec2types.InstanceTypeInfo
-	images    map[string]ec2types.Image // AMIs this account may launch, by ID
-	zones     []ec2types.AvailabilityZone
-	offerings map[string][]string // zone -> instance types
-	quotas    map[string]float64  // applied quota values; others are the default 5
+	vpcs     map[string]*ec2types.Vpc
+	dnsHosts map[string]bool
+	subnets  map[string]*ec2types.Subnet
+	igws     map[string]*ec2types.InternetGateway
+	eips     map[string]*ec2types.Address
+	nats     map[string]*ec2types.NatGateway
+	rts      map[string]*ec2types.RouteTable
+	sgs      map[string]*ec2types.SecurityGroup
+	acls     map[string]*ec2types.NetworkAcl
+	enis     map[string]*ec2types.NetworkInterface
+	lts      map[string]*fakeLT // by id
+	// What EKS and Auto Scaling make for a managed node group, untagged as
+	// in AWS: the eks-<uuid> template of each group (in lts), the instances
+	// of its Auto Scaling group and their instant fleets. refuseTag lists
+	// IDs whose CreateTags AWS refuses.
+	insts     map[string]*ec2types.Instance
+	fleets    map[string]*ec2types.FleetData
+	refuseTag map[string]bool
+	// eksNodegroupHook runs when a node group turns ACTIVE, after EKS made
+	// its resources.
+	eksNodegroupHook func(*clusterFake)
+	types            map[string]ec2types.InstanceTypeInfo
+	images           map[string]ec2types.Image // AMIs this account may launch, by ID
+	zones            []ec2types.AvailabilityZone
+	offerings        map[string][]string // zone -> instance types
+	quotas           map[string]float64  // applied quota values; others are the default 5
 
 	cluster   *ekstypes.Cluster
 	clusterIn *eks.CreateClusterInput
@@ -737,6 +747,10 @@ func (f *clusterFake) tagsOf(id string) *[]ec2types.Tag {
 		return &f.acls[id].Tags
 	case f.subnets[id] != nil:
 		return &f.subnets[id].Tags
+	case f.lts[id] != nil:
+		return &f.lts[id].lt.Tags
+	case f.fleets[id] != nil:
+		return &f.fleets[id].Tags
 	}
 	return nil
 }
@@ -748,6 +762,9 @@ func (e *fcEC2) CreateTags(_ context.Context, in *ec2.CreateTagsInput, _ ...func
 		return nil, err
 	}
 	for _, id := range in.Resources {
+		if f.refuseTag[id] {
+			return nil, apiErr("UnauthorizedOperation")
+		}
 		p := f.tagsOf(id)
 		if p == nil {
 			return nil, apiErr("InvalidID")
@@ -771,11 +788,69 @@ func (e *fcEC2) DescribeLaunchTemplates(_ context.Context, in *ec2.DescribeLaunc
 	out := &ec2.DescribeLaunchTemplatesOutput{}
 	for _, id := range sortedKeysOf(e.lts) {
 		lt := e.lts[id].lt
+		if len(in.LaunchTemplateIds) > 0 && !slices.Contains(in.LaunchTemplateIds, aws.ToString(lt.LaunchTemplateId)) {
+			continue
+		}
 		if match(in.Filters, nil, map[string][]string{"launch-template-name": {aws.ToString(lt.LaunchTemplateName)}}) {
 			out.LaunchTemplates = append(out.LaunchTemplates, lt)
 		}
 	}
 	return out, nil
+}
+
+func (e *fcEC2) DescribeInstances(_ context.Context, in *ec2.DescribeInstancesInput, _ ...func(*ec2.Options)) (*ec2.DescribeInstancesOutput, error) {
+	if err := e.f().readIn("DescribeInstances", in); err != nil {
+		return nil, err
+	}
+	out := &ec2.DescribeInstancesOutput{}
+	for _, id := range in.InstanceIds {
+		i := e.insts[id]
+		if i == nil {
+			return nil, apiErr("InvalidInstanceID.NotFound")
+		}
+		out.Reservations = append(out.Reservations, ec2types.Reservation{Instances: []ec2types.Instance{*i}})
+	}
+	return out, nil
+}
+
+func (e *fcEC2) DescribeFleets(_ context.Context, in *ec2.DescribeFleetsInput, _ ...func(*ec2.Options)) (*ec2.DescribeFleetsOutput, error) {
+	if err := e.f().readIn("DescribeFleets", in); err != nil {
+		return nil, err
+	}
+	out := &ec2.DescribeFleetsOutput{}
+	for _, id := range in.FleetIds {
+		fl := e.fleets[id]
+		if fl == nil {
+			return nil, apiErr("InvalidFleetId.NotFound")
+		}
+		out.Fleets = append(out.Fleets, *fl)
+	}
+	return out, nil
+}
+
+// eksLaunches is what EKS and Auto Scaling do for a node group that turns
+// ACTIVE, and again on every scale-out (eksScaleOut): the group's Auto
+// Scaling group launches from an eks-<uuid> copy of the template, with only
+// the eks: tags, and each launch makes an instant fleet without tags.
+func (f *clusterFake) eksLaunches(ng string) {
+	if f.insts == nil {
+		f.insts, f.fleets = map[string]*ec2types.Instance{}, map[string]*ec2types.FleetData{}
+	}
+	asgName := "eks-" + ng + "-asg"
+	a := f.asgs[asgName]
+	if a == nil {
+		ltID := f.id("lt-eks")
+		f.lts[ltID] = &fakeLT{lt: ec2types.LaunchTemplate{LaunchTemplateId: aws.String(ltID), LaunchTemplateName: aws.String("eks-" + ng + "-uuid"),
+			Tags: []ec2types.Tag{{Key: aws.String("eks:cluster-name"), Value: aws.String("demo")}, {Key: aws.String("eks:nodegroup-name"), Value: aws.String(ng)}}}}
+		a = &asgtypes.AutoScalingGroup{AutoScalingGroupName: aws.String(asgName),
+			MixedInstancesPolicy: &asgtypes.MixedInstancesPolicy{LaunchTemplate: &asgtypes.LaunchTemplate{
+				LaunchTemplateSpecification: &asgtypes.LaunchTemplateSpecification{LaunchTemplateId: aws.String(ltID)}}}}
+		f.asgs[asgName] = a
+	}
+	fid, iid := f.id("fleet"), f.id("i-eks")
+	f.fleets[fid] = &ec2types.FleetData{FleetId: aws.String(fid), FleetState: ec2types.FleetStateCodeActive}
+	f.insts[iid] = &ec2types.Instance{InstanceId: aws.String(iid), Tags: []ec2types.Tag{{Key: aws.String(fleetIDTag), Value: aws.String(fid)}}}
+	a.Instances = append(a.Instances, asgtypes.Instance{InstanceId: aws.String(iid), LifecycleState: asgtypes.LifecycleStateInService})
 }
 
 // responseData is what DescribeLaunchTemplateVersions returns for the
@@ -1076,6 +1151,10 @@ func (e *fcEKS) DescribeNodegroup(_ context.Context, in *eks.DescribeNodegroupIn
 	if ng.Status == ekstypes.NodegroupStatusCreating {
 		ng.Status = ekstypes.NodegroupStatusActive
 		ng.Resources = &ekstypes.NodegroupResources{AutoScalingGroups: []ekstypes.AutoScalingGroup{{Name: aws.String("eks-" + aws.ToString(ng.NodegroupName) + "-asg")}}}
+		e.f().eksLaunches(aws.ToString(ng.NodegroupName))
+		if h := e.f().eksNodegroupHook; h != nil && aws.ToString(ng.NodegroupName) == "gvisor" {
+			h(e.f())
+		}
 	}
 	return &eks.DescribeNodegroupOutput{Nodegroup: &c}, nil
 }
@@ -1369,7 +1448,15 @@ func (e *fcIAM) AddRoleToInstanceProfile(_ context.Context, in *iam.AddRoleToIns
 // launches its instances, InService, between two reads (unless asgStuck).
 func (e *fcASG) DescribeAutoScalingGroups(_ context.Context, in *autoscaling.DescribeAutoScalingGroupsInput, _ ...func(*autoscaling.Options)) (*autoscaling.DescribeAutoScalingGroupsOutput, error) {
 	f := (*clusterFake)(e)
-	if err := f.readIn("DescribeAutoScalingGroups", in); err != nil {
+	// The reads of a managed node group's own Auto Scaling group (named
+	// eks-<group>-asg, nodegroup_tags.go) are recorded by name, as
+	// DescribeNodegroup's are, apart from the reads that find self-managed
+	// groups.
+	op := "DescribeAutoScalingGroups"
+	if len(in.AutoScalingGroupNames) == 1 && strings.HasPrefix(in.AutoScalingGroupNames[0], "eks-") {
+		op += " " + in.AutoScalingGroupNames[0]
+	}
+	if err := f.readIn(op, in); err != nil {
 		return nil, err
 	}
 	if len(in.AutoScalingGroupNames) == 0 && len(in.Filters) == 0 {

@@ -89,7 +89,9 @@ func TestCreateClusterManagedSendsNoNewCalls(t *testing.T) {
 			}
 		}
 	}
-	if f.kubeCalls != 0 || len(f.profiles) != 0 || len(f.asgs) != 0 {
+	// EKS's own Auto Scaling groups (eks-<group>-asg) are the fake's, not ours.
+	own := slices.DeleteFunc(sortedKeysOf(f.asgs), func(n string) bool { return strings.HasPrefix(n, "eks-") })
+	if f.kubeCalls != 0 || len(f.profiles) != 0 || len(own) != 0 {
 		t.Errorf("Kubernetes API asked %d times, instance profiles %v, Auto Scaling groups %v", f.kubeCalls, f.profiles, f.asgs)
 	}
 	if want := []string{"arn:aws:iam::111122223333:role/Admin"}; !slices.Equal(sortedKeysOf(f.entries), want) || f.entryTypes[want[0]] != "STANDARD" {

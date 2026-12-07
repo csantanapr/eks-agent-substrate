@@ -278,6 +278,7 @@ func (r *clusterRun) waitReady(ctx context.Context) error {
 		slog.Info("plan: would wait for the node groups and add-ons to be ACTIVE, and tag the node groups' Auto Scaling groups")
 		return nil
 	}
+	var active []*ekstypes.Nodegroup
 	for _, g := range r.groups() {
 		var ng *ekstypes.Nodegroup
 		if err := waitFor(ctx, "node group "+g.Name+" to be ACTIVE", 30*time.Minute, func() (bool, error) {
@@ -301,6 +302,12 @@ func (r *clusterRun) waitReady(ctx context.Context) error {
 				}
 			}
 		}
+		// EKS's copy of the launch template and the fleets of the group's
+		// instances cannot be tagged at create time (nodegroup_tags.go).
+		if err := r.tagNodegroupResources(ctx, ng); err != nil {
+			return err
+		}
+		active = append(active, ng)
 		// A nitro NodePool (KARPENTER_NODE_OVERLAY=on) is not among
 		// r.groups(): it starts with no node, so nothing waits for its
 		// capacity here; Karpenter launches a node for the counter-iso
@@ -318,6 +325,9 @@ func (r *clusterRun) waitReady(ctx context.Context) error {
 				return err
 			}
 		}
+	}
+	if err := r.checkNodegroupTags(ctx, active); err != nil {
+		return err
 	}
 	return r.waitAddons(ctx)
 }

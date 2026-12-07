@@ -92,7 +92,7 @@ func TestCreateClusterCustomAMI(t *testing.T) {
 	if err := clusterTestRun(t, f, false, withAMI(testAMI)).run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"CreateNodegroup gvisor"}; !slices.Equal(f.writes, want) {
+	if want := []string{"CreateNodegroup gvisor"}; !slices.Equal(withoutEKSTags(f.writes), want) {
 		t.Errorf("writes %v, want %v", f.writes, want)
 	}
 }
@@ -115,7 +115,7 @@ func TestCreateClusterCustomAMIChangeAddsAVersion(t *testing.T) {
 	if err := clusterTestRun(t, f, false, withAMI(other)).run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"CreateLaunchTemplateVersion demo-gvisor-nodes", "CreateNodegroup gvisor"}; !slices.Equal(f.writes, want) {
+	if want := []string{"CreateLaunchTemplateVersion demo-gvisor-nodes", "CreateNodegroup gvisor"}; !slices.Equal(withoutEKSTags(f.writes), want) {
 		t.Errorf("writes %v, want %v", f.writes, want)
 	}
 	if got := aws.ToString(latestData(t, f, "demo-gvisor-nodes").ImageId); got != other {

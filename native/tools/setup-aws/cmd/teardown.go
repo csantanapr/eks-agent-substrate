@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -837,6 +838,19 @@ func (e *tdEnv) stepLaunchTemplates(ctx context.Context) ([]tdTarget, []string, 
 	if err != nil {
 		return nil, nil, err
 	}
+	// The eks-<uuid> copy EKS makes for a managed node group goes with that
+	// node group, like the fleets (inventory.go): it is cluster
+	// infrastructure that create cluster tags (nodegroup_tags.go), but EKS
+	// owns it, so it is left while its node group exists.
+	var ngs []*ekstypes.Nodegroup
+	for _, lt := range owned {
+		if lt.tags["eks:nodegroup-name"] != "" {
+			if ngs, err = e.nodegroups(ctx); err != nil {
+				return nil, nil, err
+			}
+			break
+		}
+	}
 	var ts []tdTarget
 	var rs []string
 	seen := map[string]bool{}
@@ -846,6 +860,10 @@ func (e *tdEnv) stepLaunchTemplates(ctx context.Context) ([]tdTarget, []string, 
 		}
 		seen[lt.id] = true
 		label := lt.name + " (" + lt.id + ")"
+		if n := lt.tags["eks:nodegroup-name"]; n != "" && slices.ContainsFunc(ngs, func(g *ekstypes.Nodegroup) bool { return aws.ToString(g.NodegroupName) == n }) {
+			e.say("%s is EKS's copy for node group %s; it goes with that node group", label, n)
+			continue
+		}
 		if r := e.refuse(kLT, label, lt.tags); r != "" {
 			rs = append(rs, r)
 			continue
