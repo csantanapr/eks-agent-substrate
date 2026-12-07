@@ -2,7 +2,6 @@ package credprovideraws
 
 import (
 	"archive/tar"
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -36,13 +35,16 @@ import (
 // shortcut: image.go's layer, image and push helpers mirror demo/image.go's
 // unexported ones; move both to one shared package if a third plugin needs them.
 
-// The provider's source: the credprovider-aws-secret-manager repository at a
+// The provider's source: the credprovider-aws-secrets-manager repository at a
 // pinned commit, fetched into the installer's tree cache.
 const (
-	SourceRepo   = "https://github.com/csantanapr/credprovider-aws-secret-manager.git"
-	SourceCommit = "71c74c42e49ea2420592e4e1fea2fa8f728f3427"
-	providerPkg  = "./cmd/aws-sm-credential-provider"
-	providerBin  = "/ko-app/aws-sm-credential-provider"
+	SourceRepo   = "https://github.com/csantanapr/credprovider-aws-secrets-manager.git"
+	SourceCommit = "c623c31fbe7cb23bca145fc8f5b5aa210b79ca2d"
+	providerPkg  = "./cmd/asm-credential-provider"
+	providerBin  = "/ko-app/asm-credential-provider"
+	// providerKoPkg is providerPkg as .ko.yaml names it: the module path and
+	// the command.
+	providerKoPkg = "plugins.go.ate.dev/credprovider-aws-secrets-manager/cmd/asm-credential-provider"
 	// providerUser is the Dockerfile's USER, the distroless nonroot ids.
 	providerUser = "65532:65532"
 	probePkg     = "go.ate.dev/substrate/internal/e2e/fixtures/probe"
@@ -51,7 +53,7 @@ const (
 
 // sourceDir is where the pinned source is cached, beside the Substrate trees.
 func sourceDir(treeRoot string) string {
-	return filepath.Join(treeRoot, "credprovider-aws-secret-manager-"+SourceCommit[:12])
+	return filepath.Join(treeRoot, "credprovider-aws-secrets-manager-"+SourceCommit[:12])
 }
 
 // completeMarker marks a finished fetch, as the Substrate trees' does.
@@ -98,22 +100,8 @@ func fetchSource(ctx context.Context, w io.Writer, dir string) error {
 	return os.Rename(stage, dir)
 }
 
-// dockerfileBase is the BASE_IMAGE the provider's Dockerfile pins, which
-// must carry a digest.
-func dockerfileBase(dockerfile []byte) (string, error) {
-	sc := bufio.NewScanner(bytes.NewReader(dockerfile))
-	for sc.Scan() {
-		if v, ok := strings.CutPrefix(strings.TrimSpace(sc.Text()), "ARG BASE_IMAGE="); ok {
-			if !strings.Contains(v, "@sha256:") {
-				return "", fmt.Errorf("the Dockerfile's BASE_IMAGE %q is not pinned by digest", v)
-			}
-			return v, nil
-		}
-	}
-	return "", errors.New("the Dockerfile has no ARG BASE_IMAGE=")
-}
-
-// koBase is the base image a Substrate tree's .ko.yaml gives pkg
+// koBase is the base image a .ko.yaml (the Substrate tree's, or the provider's)
+// gives pkg
 // (baseImageOverrides, else defaultBaseImage), which must carry a digest.
 func koBase(koYAML []byte, pkg string) (string, error) {
 	n, err := yaml.Parse(string(koYAML))
@@ -295,11 +283,11 @@ func images(ctx context.Context, w io.Writer, o plugin.Options, ac aws.Config, a
 	if err := fetchSource(ctx, w, src); err != nil {
 		return "", "", fmt.Errorf("fetch the provider source: %w", err)
 	}
-	df, err := os.ReadFile(filepath.Join(src, "Dockerfile"))
+	pko, err := os.ReadFile(filepath.Join(src, ".ko.yaml"))
 	if err != nil {
 		return "", "", err
 	}
-	pbase, err := dockerfileBase(df)
+	pbase, err := koBase(pko, providerKoPkg)
 	if err != nil {
 		return "", "", err
 	}
@@ -320,7 +308,7 @@ func images(ctx context.Context, w io.Writer, o plugin.Options, ac aws.Config, a
 	version := SourceCommit[:12]
 	provider, err = image{dir: src, pkg: providerPkg, entrypoint: providerBin, user: providerUser, env: sourceGoEnv,
 		ldflags: []string{"-s", "-w", "-X", "main.version=" + version}, base: pbase,
-		repo: o.Cluster + "/aws-sm-credential-provider", tag: version}.buildPush(ctx, w, ac, tmp, arch)
+		repo: o.Cluster + "/asm-credential-provider", tag: version}.buildPush(ctx, w, ac, tmp, arch)
 	if err != nil {
 		return "", "", fmt.Errorf("provider image: %w", err)
 	}

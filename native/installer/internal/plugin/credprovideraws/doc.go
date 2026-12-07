@@ -2,13 +2,13 @@
 // injection from AWS Secrets Manager.
 //
 // An actor sends a placeholder header; the egress gateway asks the
-// credprovider-aws-secret-manager provider for the secret its EgressPolicy
+// credprovider-aws-secrets-manager provider for the secret its EgressPolicy
 // names, and the request leaves the cluster with the real value. The actor
 // never holds the secret.
 //
 //   - Needs: the control plane install registers the provider with the
 //     egress gateway ({"name":"secretsmanager.amazonaws.com","address":
-//     "aws-sm-credential-provider.ate-system.svc:50051"}), so run
+//     "asm-credential-provider.ate-system.svc:50051"}), so run
 //     --deploy-control-plane --plugins credprovider-aws first.
 //   - AWS half (setup-aws's plugin_credprovider_aws.go): the provider's Pod
 //     Identity role, which may read only this deployment's secrets under ate/

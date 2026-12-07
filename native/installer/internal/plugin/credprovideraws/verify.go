@@ -83,7 +83,7 @@ func echoURL() string {
 
 // uri is the credential URI an EgressPolicy names a secret by.
 func uri(account, region, secret string) string {
-	return fmt.Sprintf("ate-secret://%s/accounts/%s/regions/%s/secrets/%s/stages/AWSCURRENT", ProviderName, account, region, secret)
+	return fmt.Sprintf("ate-secret://%s/accounts/%s/regions/%s/secrets/%s/version-stages/AWSCURRENT", ProviderName, account, region, secret)
 }
 
 // readSecret is the injectable secret's value, kept in memory only. Replaced
@@ -284,14 +284,15 @@ func (c *check) run(ctx context.Context, injURI, untURI, host string) error {
 		return err
 	}
 	actorID := "spiffe://substrate-actor.local/actor/" + atespace + "/" + allowedActor
-	deniedID := "spiffe://substrate-actor.local/actor/" + deniedAtespace + "/" + deniedActor
-	for _, want := range []struct{ msg, actor, secret string }{
-		{"resolving credential", actorID, inj},
-		{"credential request failed", actorID, unt},
-		{"credential request denied: atespace not granted the secret", deniedID, inj},
+	// The provider names the actor when it resolves a credential and the
+	// atespace when its policy refuses one; a refused read logs the secret only.
+	for _, want := range []struct{ msg, field, val, secret string }{
+		{"resolving credential", "actor", actorID, inj},
+		{"reading secret failed", "", "", unt},
+		{"credential request denied: atespace not permitted for secret", "atespace", deniedAtespace, inj},
 	} {
-		if !logged(logs.String(), want.msg, want.actor, want.secret) {
-			return fmt.Errorf("no %q log for %s and %s", want.msg, want.actor, want.secret)
+		if !logged(logs.String(), want.msg, want.field, want.val, want.secret) {
+			return fmt.Errorf("no %q log for %s and %s", want.msg, want.val, want.secret)
 		}
 	}
 	if c.holds(logs.String()) {
@@ -314,16 +315,17 @@ func (c *check) run(ctx context.Context, injURI, untURI, host string) error {
 	return nil
 }
 
-// logged reports a provider JSON log line with msg for actor whose secret
-// field names secret (as ":secret:<name> ").
-func logged(logs, msg, actor, secret string) bool {
+// logged reports a provider JSON log line with msg, field set to val (any
+// value when field is empty), whose secret field names secret (as
+// ":secret:<name> ", before the version stage the provider appends).
+func logged(logs, msg, field, val, secret string) bool {
 	for _, l := range strings.Split(logs, "\n") {
-		var e struct {
-			Msg    string `json:"msg"`
-			Actor  string `json:"actor"`
-			Secret string `json:"secret"`
+		var e map[string]any
+		if json.Unmarshal([]byte(l), &e) != nil {
+			continue
 		}
-		if json.Unmarshal([]byte(l), &e) == nil && e.Msg == msg && e.Actor == actor && strings.Contains(e.Secret+" ", ":secret:"+secret+" ") {
+		sec, _ := e["secret"].(string)
+		if e["msg"] == msg && (field == "" || e[field] == val) && strings.Contains(sec+" ", ":secret:"+secret+" ") {
 			return true
 		}
 	}
