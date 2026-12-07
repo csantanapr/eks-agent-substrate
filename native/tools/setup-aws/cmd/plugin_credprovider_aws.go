@@ -23,13 +23,13 @@ import (
 // credprovideraws package uses the same names.
 const (
 	cpNamespace      = "ate-system"
-	cpServiceAccount = "aws-sm-credential-provider"
+	cpServiceAccount = "asm-credential-provider"
 	cpAtespace       = "ate-demo-credprovider"
 	cpInjectableTag  = "ate.dev/injectable"
 )
 
 // cpRepositories are under <cluster>/, which the core teardown also deletes.
-const cpRepositories = "aws-sm-credential-provider credprovider-probe"
+const cpRepositories = "asm-credential-provider credprovider-probe"
 
 // cpSecretNames are the injectable secret and the one without the tag. They
 // carry the cluster name, so clusters in one account and Region do not share

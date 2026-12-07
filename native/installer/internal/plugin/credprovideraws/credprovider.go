@@ -33,9 +33,9 @@ import (
 const (
 	ID              = "credprovider-aws"
 	ns              = "ate-system"
-	sa              = "aws-sm-credential-provider"
+	sa              = "asm-credential-provider"
 	deploy          = "deploy/" + sa
-	policyCM        = "aws-sm-credential-provider-secret-policy"
+	policyCM        = sa + "-secret-policy"
 	ProviderName    = "secretsmanager.amazonaws.com"
 	ProviderAddress = sa + "." + ns + ".svc:50051"
 	// Actors in atespace may resolve its secrets; deniedAtespace is in no
@@ -197,7 +197,7 @@ func (k ate) actorNames(ctx context.Context, space string) ([]string, error) {
 // atespaces Verify uses. The control plane install already registered the
 // provider with the egress gateway (Needs).
 func Deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
-	ac, account, partition, err := caller(ctx, o)
+	ac, account, _, err := caller(ctx, o)
 	if err != nil {
 		return err
 	}
@@ -227,8 +227,7 @@ func Deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
 	if err := plugin.Kubectl(ctx, w, o, nil, &base, "kustomize", filepath.Join(sourceDir(o.TreeRoot), "config")); err != nil {
 		return err
 	}
-	role := fmt.Sprintf("arn:%s:iam::%s:role/%s-%s-%s", partition, account, o.Cluster, o.Region, sa)
-	m, err := providerManifest(base.Bytes(), provider, o.Region, role, sha(policy))
+	m, err := providerManifest(base.Bytes(), provider, sha(policy))
 	if err != nil {
 		return err
 	}
@@ -316,11 +315,12 @@ func nodeArch(ctx context.Context, w io.Writer, o plugin.Options) (string, error
 }
 
 // providerManifest is the provider's kustomize base with the EKS edits:
-// the ECR image, this Region, its own role (it exits at startup on any
-// other), the system node group and its taint, and the policy's hash, so a
-// policy change rolls the pods. The base must have exactly one Deployment
-// with one container on a ko:// image.
-func providerManifest(base []byte, image, region, role, policySum string) ([]byte, error) {
+// the ECR image, the system node group and its taint, and the policy's hash,
+// so a policy change rolls the pods. The provider takes its Region from
+// AWS_REGION and its role from its Pod Identity association, which EKS sets
+// for the pod, so the manifest sets neither. The base must have exactly one
+// Deployment with one container on a ko:// image.
+func providerManifest(base []byte, image, policySum string) ([]byte, error) {
 	nodes, err := kio.FromBytes(base)
 	if err != nil {
 		return nil, fmt.Errorf("parse the provider manifests: %w", err)
@@ -367,23 +367,6 @@ func providerManifest(base []byte, image, region, role, policySum string) ([]byt
 				return nil, fmt.Errorf("the provider container's image is %q, not a ko:// reference", img)
 			}
 			c["image"] = image
-			raw, _ := c["args"].([]any)
-			var args []any
-			hasRegion := false
-			for _, a := range raw {
-				s, _ := a.(string)
-				switch {
-				case strings.HasPrefix(s, "--region="):
-					args, hasRegion = append(args, "--region="+region), true
-				case strings.HasPrefix(s, "--expected-role-arn="):
-				default:
-					args = append(args, a)
-				}
-			}
-			if !hasRegion {
-				return nil, errors.New("no --region in the provider args")
-			}
-			c["args"] = append(args, "--expected-role-arn="+role)
 			found++
 		}
 		b, err := yaml.Marshal(d)

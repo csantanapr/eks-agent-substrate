@@ -969,7 +969,7 @@ API; a rotation takes about 10 seconds, and the restart follows within the
 An actor sends an API request with a placeholder header, and the egress
 gateway swaps in a secret from AWS Secrets Manager on the way out. The actor
 never holds the secret, so it is not in its memory, files or snapshots. The
-[credprovider-aws-secret-manager](https://github.com/csantanapr/credprovider-aws-secret-manager)
+[credprovider-aws-secrets-manager](https://github.com/csantanapr/credprovider-aws-secrets-manager)
 provider reads the secret for the gateway
 ([egress credential injection](https://github.com/agent-substrate/substrate/blob/main/docs/guides/egress-credential-injection.md)).
 [`egress-policy.example.yaml`](native/installer/docs/egress-policy.example.yaml)
@@ -978,7 +978,7 @@ account.
 
 | Piece | What it does |
 |---|---|
-| `aws-sm-credential-provider` | Runs in `ate-system`, built in Go from the provider's repository at a pinned commit and pushed to ECR. It serves mTLS with a Substrate servicedns certificate, accepts only atenet-egress's SPIFFE ID, and its NetworkPolicy admits only atenet-egress. |
+| `asm-credential-provider` | Runs in `ate-system`, built in Go from the provider's repository at a pinned commit and pushed to ECR. It serves mTLS with a Substrate servicedns certificate, accepts only atenet-egress's SPIFFE ID, and its NetworkPolicy admits only atenet-egress. |
 | Secret policy | A ConfigMap: actors in `ate-demo-credprovider` may resolve `ate/ate-demo-credprovider/*`. Every other atespace, such as `ate-demo-credprovider-denied`, gets a 403. |
 | IAM (Pod Identity) | The provider may call `GetSecretValue` only on this deployment's secrets under `ate/` tagged `ate.dev/injectable=true`. The check's untagged secret lacks that tag, so IAM refuses it. |
 | Egress gateway | The control plane install registers the provider for `secretsmanager.amazonaws.com` next to the bundled `k8s.io` one. |
@@ -987,8 +987,8 @@ account.
 The check sends the request to a public header-echo endpoint,
 `https://postman-echo.com/headers`, and compares the echoed value with
 Secrets Manager's by SHA-256; no value reaches an actor's environment or a
-log. The provider caches a value for 30 seconds, so after a rotation the old
-value is injected for up to 30 seconds.
+log. The provider caches a value for 10 seconds, so after a rotation the old
+value is injected for up to 12 seconds (the cache, plus one read).
 
 ### Mode 3: an actor in a microVM Pod
 

@@ -311,9 +311,8 @@ func planned(id string) bool { return strings.HasPrefix(id, plannedPrefix) }
 
 // clusterNameRE is the CLUSTER_NAME rule, 2-21 characters. IAM role names
 // are the binding limit: <cluster>-<region>-<suffix> must fit IAM's 64
-// characters, and 21 + 1 + 15 + 1 + 26 = 64 for the longest suffix
-// (aws-sm-credential-provider) in the longest Region code the SDK's
-// partitions list (us-isof-south-1). Buckets (63, with the 12-digit account
+// characters for the longest suffix, in the longest Region code the SDK's
+// partitions list (us-isof-south-1; 15 characters). Buckets (63, with the 12-digit account
 // and the Region) and the other derived names then fit too;
 // TestDerivedNamesFitForTheLongestClusterName checks every one.
 var clusterNameRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}[a-z0-9]$`)

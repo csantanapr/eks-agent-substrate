@@ -415,7 +415,7 @@
           <li>ECR through the kubelet <code>ecr-credential-provider</code> that atelet runs</li>
           <li>nested virtualization with <code>NestedVirtualization=enabled</code></li>
           <li>volumes through the <b>EFS CSI driver add-on</b>, with an mTLS-fronted controller</li>
-          <li>Secrets Manager through the <code>aws-sm-credential-provider</code> plugin</li>
+          <li>Secrets Manager through the <code>asm-credential-provider</code> plugin</li>
         </ul>
       </li>
     </ul>
@@ -1226,10 +1226,10 @@ ate-setup deploy ate-system \
       <text x="1000" y="240" fill="#e8edf2" font-size="16">sees the real secret</text>
 
       <rect x="340" y="370" width="300" height="160" rx="14" fill="#161d26" stroke="#b18cff" stroke-width="2"/>
-      <text x="360" y="404" fill="#b18cff" font-size="18" font-weight="700">aws-sm-credential-provider</text>
+      <text x="360" y="404" fill="#b18cff" font-size="18" font-weight="700">asm-credential-provider</text>
       <text x="360" y="432" fill="#e8edf2" font-size="16">mTLS: admits only atenet-egress</text>
       <text x="360" y="456" fill="#e8edf2" font-size="16">atespace policy, default deny</text>
-      <text x="360" y="480" fill="#e8edf2" font-size="16">30s cache for AWSCURRENT</text>
+      <text x="360" y="480" fill="#e8edf2" font-size="16">10s cache for AWSCURRENT</text>
       <text x="360" y="508" fill="#9aa7b4" font-size="15">ate-system · plugin, own repo</text>
 
       <rect x="760" y="370" width="300" height="160" rx="14" fill="#161d26" stroke="#ff9900" stroke-width="2"/>
@@ -1264,7 +1264,7 @@ ate-setup deploy ate-system \
       <li><b>1.</b> The actor sends its request with a <b>placeholder</b> in the <code>Authorization</code> header.</li>
       <li>Every request out of an actor goes through <code>atenet-egress</code>, which <b>terminates TLS</b> and matches the actor's <code>EgressPolicy</code>.</li>
       <li><b>2.</b> The rule names a secret by URI, so the gateway asks the credential provider for it, <b>over mTLS</b>, passing the actor's identity.</li>
-      <li><b>3.</b> The provider is a small plugin we wrote, <code>credprovider-aws-secret-manager</code>, running in <code>ate-system</code>:
+      <li><b>3.</b> The provider is a small plugin we wrote, <code>credprovider-aws-secrets-manager</code>, running in <code>ate-system</code>:
         <ul>
           <li>it admits <b>only the egress gateway</b></li>
           <li>it checks a <b>default-deny policy</b> that maps each atespace to the secrets it may use</li>
@@ -1294,7 +1294,7 @@ ate-setup deploy ate-system \
         <span class="k">prefix</span>: <span class="s">"Bearer "</span>
         <span class="k">credentialUri</span>: <span class="s">ate-secret://secretsmanager.amazonaws.com/</span>
           <span class="s">accounts/&lt;id&gt;/regions/us-west-2/</span>
-          <span class="s">secrets/ate/team-a/github/stages/AWSCURRENT</span>
+          <span class="s">secrets/ate/team-a/github/version-stages/AWSCURRENT</span>
 ---
 <span class="c"># provider policy: atespace -&gt; secrets, default deny</span>
 <span class="k">policies</span>:
@@ -1304,7 +1304,7 @@ ate-setup deploy ate-system \
     <div>
       <div class="card"><h3>Three gates</h3><ul><li>mTLS: only atenet-egress may ask</li><li>Provider policy per atespace</li><li>IAM: <code>ate/*</code>, tag <code>ate.dev/injectable</code></li></ul></div>
       <div class="card" style="margin-top:1rem"><h3>On EKS</h3><ul><li>Pod Identity role, no keys</li></ul></div>
-      <div class="card" style="margin-top:1rem"><h3>Rotation</h3><ul><li><code>AWSCURRENT</code> cached 30s, no redeploy</li></ul></div>
+      <div class="card" style="margin-top:1rem"><h3>Rotation</h3><ul><li><code>AWSCURRENT</code> cached 10s, no redeploy</li></ul></div>
     </div>
   </div>
   <aside class="notes">
@@ -1316,8 +1316,8 @@ ate-setup deploy ate-system \
       <li><i>point at the Three gates card</i> So the gates are <b>mTLS</b> (only <code>atenet-egress</code> may ask), the <b>provider policy</b>, and <b>IAM</b>.</li>
       <li>On EKS, the provider gets its role through <b>Pod Identity</b>, and ships a <code>NetworkPolicy</code> that only lets the egress gateway in.</li>
       <li>It is registered with the gateway <b>next to the bundled Kubernetes Secrets provider</b> (<code>k8s.io</code>), so both work at once.</li>
-      <li><b>Rotation:</b> <code>AWSCURRENT</code> is cached for 30s. Rotate in Secrets Manager, and actors pick it up with <b>no redeploy</b>.</li>
-      <li>The full example policy is <code>native/installer/docs/egress-policy.example.yaml</code>. The plugin is <code>github.com/csantanapr/credprovider-aws-secret-manager</code>.</li>
+      <li><b>Rotation:</b> <code>AWSCURRENT</code> is cached for 10s. Rotate in Secrets Manager, and actors pick it up with <b>no redeploy</b>.</li>
+      <li>The full example policy is <code>native/installer/docs/egress-policy.example.yaml</code>. The plugin is <code>github.com/csantanapr/credprovider-aws-secrets-manager</code>.</li>
     </ul>
     <p><i>Next:</i> Bedrock, where a header swap is not enough.</p>
   </aside>

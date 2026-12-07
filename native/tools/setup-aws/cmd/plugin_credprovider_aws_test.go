@@ -101,7 +101,7 @@ func TestCredproviderCreate(t *testing.T) {
 	if err := d.Create(context.Background(), testEnv(t, f, false)); err != nil {
 		t.Fatal(err)
 	}
-	role := "demo-us-west-2-aws-sm-credential-provider"
+	role := "demo-us-west-2-asm-credential-provider"
 	p := f.policies[role]
 	for _, s := range []string{`"secretsmanager:GetSecretValue"`, `secret:ate/*"`, `"aws:ResourceTag/ate.dev/injectable":"true"`,
 		`"aws:ResourceTag/agent-substrate-on-eks/deployment":"demo.us-west-2"`} {
@@ -109,7 +109,7 @@ func TestCredproviderCreate(t *testing.T) {
 			t.Errorf("policy lacks %s:\n%s", s, p)
 		}
 	}
-	if f.assocs["ate-system/aws-sm-credential-provider"] == "" || f.roles[role][OwnerTagKey] != "demo.us-west-2" {
+	if f.assocs["ate-system/asm-credential-provider"] == "" || f.roles[role][OwnerTagKey] != "demo.us-west-2" {
 		t.Errorf("role %v, associations %v", f.roles[role], f.assocs)
 	}
 	if sm.tags[cpInj][cpInjectableTag] != "true" || sm.tags[cpUnt][cpInjectableTag] != "" {
@@ -123,7 +123,7 @@ func TestCredproviderCreate(t *testing.T) {
 	if sm.values[cpInj] == sm.values[cpUnt] {
 		t.Error("the two secrets have one value")
 	}
-	for _, r := range []string{"demo/aws-sm-credential-provider", "demo/credprovider-probe"} {
+	for _, r := range []string{"demo/asm-credential-provider", "demo/credprovider-probe"} {
 		if !f.repos[r] || f.repoTags[r][OwnerTagKey] != "demo.us-west-2" {
 			t.Errorf("repository %s: %v", r, f.repoTags[r])
 		}
@@ -187,11 +187,11 @@ func TestRandomToken(t *testing.T) {
 func TestCredproviderDelete(t *testing.T) {
 	d := pluginDefs["credprovider-aws"]
 	add := func(f *tdFake, secretTags map[string]string) {
-		f.put(&tdObj{kind: "assoc", id: "a-cp", ns: "ate-system", sa: "aws-sm-credential-provider", role: roleARN("demo-us-west-2-aws-sm-credential-provider"), tags: own()})
-		f.put(&tdObj{kind: "role", id: "demo-us-west-2-aws-sm-credential-provider", inline: []string{"access"}, tags: own()})
+		f.put(&tdObj{kind: "assoc", id: "a-cp", ns: "ate-system", sa: "asm-credential-provider", role: roleARN("demo-us-west-2-asm-credential-provider"), tags: own()})
+		f.put(&tdObj{kind: "role", id: "demo-us-west-2-asm-credential-provider", inline: []string{"access"}, tags: own()})
 		f.put(&tdObj{kind: "secret", id: cpInj, tags: secretTags})
 		f.put(&tdObj{kind: "secret", id: cpUnt, tags: own()})
-		f.put(&tdObj{kind: "repo", id: "demo/aws-sm-credential-provider", tags: own()})
+		f.put(&tdObj{kind: "repo", id: "demo/asm-credential-provider", tags: own()})
 		f.put(&tdObj{kind: "repo", id: "demo/credprovider-probe", tags: own()})
 	}
 	f := fullDeployment()
@@ -204,8 +204,8 @@ func TestCredproviderDelete(t *testing.T) {
 	if err := e.deletePlugin(context.Background(), d); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"assoc|a-cp", "role|demo-us-west-2-aws-sm-credential-provider", "secret|" + cpInj, "secret|" + cpUnt,
-		"repo|demo/aws-sm-credential-provider", "repo|demo/credprovider-probe"} {
+	for _, k := range []string{"assoc|a-cp", "role|demo-us-west-2-asm-credential-provider", "secret|" + cpInj, "secret|" + cpUnt,
+		"repo|demo/asm-credential-provider", "repo|demo/credprovider-probe"} {
 		if f.objs[k] != nil {
 			t.Errorf("%s left", k)
 		}

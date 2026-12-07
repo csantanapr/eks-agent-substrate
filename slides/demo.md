@@ -155,7 +155,7 @@ demo secret into the `Authorization` header for `postman-echo.com`:
 NS=ate-demo-credprovider A=demo-secret
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 SECRET=ate/$NS/$CLUSTER_NAME-demo-token
-URI="ate-secret://secretsmanager.amazonaws.com/accounts/$ACCOUNT/regions/$AWS_REGION/secrets/$SECRET/stages/AWSCURRENT"
+URI="ate-secret://secretsmanager.amazonaws.com/accounts/$ACCOUNT/regions/$AWS_REGION/secrets/$SECRET/version-stages/AWSCURRENT"
 kubectl ate create actor $A -a $NS --template probe-iso
 kubectl ate create egress-policy $A -a $NS -f - <<EOF
 rules:
