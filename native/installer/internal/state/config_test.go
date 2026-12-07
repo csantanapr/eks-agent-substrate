@@ -32,7 +32,7 @@ NITRO_NODES=1
 TAGS="project=agent-substrate auto-delete=no"
 EKS_PUBLIC_ACCESS_CIDRS='0.0.0.0/0'
 SANDBOX_CLASSES=gvisor,microvm
-SUBSTRATE_TAG=v1.0.0
+SUBSTRATE_TAG=v1.0.1
 SUBSTRATE_IMAGE_REPO=ghcr.io/agent-substrate/substrate
 export DB_STORAGE_GB=20
 `
@@ -85,13 +85,13 @@ func TestParseConfigRefusesShell(t *testing.T) {
 // The environment wins over config.local.env, which wins over config.env;
 // outside a checkout only the environment is read.
 func TestConfigLookupOrder(t *testing.T) {
-	dir := checkout(t, "SUBSTRATE_TAG=v1.0.1\nAWS_PROFILE=team\n")
+	dir := checkout(t, "SUBSTRATE_TAG=v1.0.0\nAWS_PROFILE=team\n")
 	env := map[string]string{"AWS_PROFILE": "mine"}
 	c, err := FindConfig(func(k string) (string, bool) { v, ok := env[k]; return v, ok }, filepath.Join(dir, "native", "installer"))
 	if err != nil || c.Dir != dir {
 		t.Fatalf("FindConfig: %q %v", c.Dir, err)
 	}
-	for k, want := range map[string]string{"AWS_PROFILE": "mine", "SUBSTRATE_TAG": "v1.0.1", "KUBERNETES_VERSION": "1.37"} {
+	for k, want := range map[string]string{"AWS_PROFILE": "mine", "SUBSTRATE_TAG": "v1.0.0", "KUBERNETES_VERSION": "1.37"} {
 		if v, _ := c.Lookup(k); v != want {
 			t.Errorf("%s = %q, want %q", k, v, want)
 		}
@@ -159,7 +159,7 @@ func TestFindConfigFindsAReleaseAndACheckout(t *testing.T) {
 // keys the wizard does not manage, is 0600, and a different earlier file is
 // backed up.
 func TestRenderAndWriteLocal(t *testing.T) {
-	dir := checkout(t, "WHATSAPP_PEER=+15550100\nSUBSTRATE_TAG=v1.0.1\n")
+	dir := checkout(t, "WHATSAPP_PEER=+15550100\nSUBSTRATE_TAG=v1.0.0\n")
 	c, err := LoadConfig(dir, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestRenderAndWriteLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"CLUSTER_NAME=sub-demo\n", "AWS_REGION=us-west-2\n", "AWS_PROFILE=eks-sandbox\n", "GVISOR_NODES=3\n",
-		"SUBSTRATE_TAG=v1.0.1\n", "# Kept from the previous config.local.env\nWHATSAPP_PEER=+15550100\n"} {
+		"SUBSTRATE_TAG=v1.0.0\n", "# Kept from the previous config.local.env\nWHATSAPP_PEER=+15550100\n"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("config.local.env lacks %q:\n%s", want, text)
 		}

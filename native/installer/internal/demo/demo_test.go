@@ -22,12 +22,12 @@ import (
 const (
 	testAccount = "111122223333"
 	testKube    = "/cache/kubeconfig/c1.us-west-2.yaml"
-	testAte     = "/cache/bin/kubectl-ate-v1.0.0"
+	testAte     = "/cache/bin/kubectl-ate-v1.0.1"
 )
 
 func testOptions(root string) Options {
-	return Options{Cluster: "c1", Region: "us-west-2", Profile: "p", Tag: "v1.0.0",
-		Tree: filepath.Join(root, "substrate-v1.0.0"), ImageRepo: "ghcr.io/agent-substrate/substrate", SandboxClasses: "gvisor,microvm"}
+	return Options{Cluster: "c1", Region: "us-west-2", Profile: "p", Tag: "v1.0.1",
+		Tree: filepath.Join(root, "substrate-v1.0.1"), ImageRepo: "ghcr.io/agent-substrate/substrate", SandboxClasses: "gvisor,microvm"}
 }
 
 // testBase is the counter's base image in the test tree's .ko.yaml.
@@ -47,7 +47,7 @@ baseImageOverrides:
 func testTree(t *testing.T) (root, tree string) {
 	t.Helper()
 	root = t.TempDir()
-	tree = filepath.Join(root, "substrate-v1.0.0")
+	tree = filepath.Join(root, "substrate-v1.0.1")
 	pool, err := os.ReadFile("testdata/pool.yaml.tmpl")
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ type fake struct {
 }
 
 // testCounter is the reference the fake pushCounter returns.
-const testCounter = testAccount + ".dkr.ecr.us-west-2.amazonaws.com/c1/counter:v1.0.0@sha256:c0ffee"
+const testCounter = testAccount + ".dkr.ecr.us-west-2.amazonaws.com/c1/counter:v1.0.1@sha256:c0ffee"
 
 func newFake(t *testing.T) *fake {
 	return &fake{t: t, actors: map[string]*fakeActor{}, proxies: map[int]string{}, port: 40000, objects: 7, lose: map[string]string{},
@@ -353,15 +353,15 @@ func TestDeployBuildsTheCounterAndAppliesPinnedTemplates(t *testing.T) {
 	if build == nil || build.dir != tree || !slices.Contains(build.env, "GOARCH=arm64") || !slices.Contains(build.env, "GOFLAGS=-mod=vendor") {
 		t.Fatalf("counter build = %+v, want go build ./demos/counter in the tree for arm64", build)
 	}
-	if want := []string{"counter|" + testBase + "|arm64|c1/counter|v1.0.0"}; !slices.Equal(f.pushed, want) {
+	if want := []string{"counter|" + testBase + "|arm64|c1/counter|v1.0.1"}; !slices.Equal(f.pushed, want) {
 		t.Errorf("pushed %q, want %q", f.pushed, want)
 	}
-	if want := []string{"ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.0", "ghcr.io/agent-substrate/substrate/ateworker-microvm:v1.0.0"}; !slices.Equal(f.pinned, want) {
+	if want := []string{"ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1", "ghcr.io/agent-substrate/substrate/ateworker-microvm:v1.0.1"}; !slices.Equal(f.pinned, want) {
 		t.Errorf("pinned %q, want %q", f.pinned, want)
 	}
 	for _, c := range classes {
 		pool := f.applied[c.demo+"-pool.yaml"]
-		worker := "workerImage: ghcr.io/agent-substrate/substrate/ateworker-" + c.name + ":v1.0.0@sha256:pinned"
+		worker := "workerImage: ghcr.io/agent-substrate/substrate/ateworker-" + c.name + ":v1.0.1@sha256:pinned"
 		if !strings.Contains(pool, worker) || !strings.Contains(pool, PoolLabel+": "+c.name) || strings.Contains(pool, "ko://go") {
 			t.Errorf("%s: applied pool lacks %q or its nodeSelector, or keeps a ko:// reference:\n%s", c.name, worker, pool)
 		}
@@ -441,7 +441,7 @@ func TestDeployBuildsForANodelessNodePool(t *testing.T) {
 	if err := f.env().deploy(context.Background(), io.Discard, o); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"counter|" + testBase + "|arm64|c1/counter|v1.0.0"}; !slices.Equal(f.pushed, want) {
+	if want := []string{"counter|" + testBase + "|arm64|c1/counter|v1.0.1"}; !slices.Equal(f.pushed, want) {
 		t.Errorf("pushed %q, want %q", f.pushed, want)
 	}
 	f = newFake(t)

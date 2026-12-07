@@ -320,7 +320,7 @@ func KubectlWith(kubeconfig string) Kubectl {
 // SimLine is the answer a --dry-run replays for a cluster, chosen by name as
 // substrate-gke's dry run does, so the guard's whole story is on display: a
 // name with "partial" reads as an interrupted install, one with "installed"
-// as a running v1.0.0, one with "leftover" as a control plane deleted by
+// as a running v1.0.1, one with "leftover" as a control plane deleted by
 // hand whose record still lists efs and mode3-iso, pending on the nitro
 // node group the cluster has (issue #22), and every other as clean.
 func SimLine(cluster string) string {
@@ -329,7 +329,7 @@ func SimLine(cluster string) string {
 	case strings.Contains(cluster, "partial"):
 		return Marker + "true" + pools
 	case strings.Contains(cluster, "installed"):
-		return Marker + "true" + pools + " atelet image=ghcr.io/agent-substrate/substrate/ate-api-server:v1.0.0 plugins=efs,llm-gateway"
+		return Marker + "true" + pools + " atelet image=ghcr.io/agent-substrate/substrate/ate-api-server:v1.0.1 plugins=efs,llm-gateway"
 	case strings.Contains(cluster, "leftover"):
 		return Marker + "false pools=gvisor,microvm,nitro,system plugins=efs pending=mode3-iso nitro-compute=" + plugin.NitroNodeGroup
 	}

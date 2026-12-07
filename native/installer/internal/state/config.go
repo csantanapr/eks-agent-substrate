@@ -446,7 +446,7 @@ func ValidateConfig(values map[string]string) map[string]string {
 		}
 	}
 	check("SANDBOX_CLASSES", ValidSandboxClasses(values["SANDBOX_CLASSES"]) == nil, "one or more of gvisor, microvm and nitro, comma-separated")
-	check("SUBSTRATE_TAG", releaseRe.MatchString(values["SUBSTRATE_TAG"]), "a release tag such as v1.0.0")
+	check("SUBSTRATE_TAG", releaseRe.MatchString(values["SUBSTRATE_TAG"]), "a release tag such as v1.0.1")
 	check("SUBSTRATE_IMAGE_REPO", imageRe.MatchString(values["SUBSTRATE_IMAGE_REPO"]), "an image repository such as ghcr.io/agent-substrate/substrate")
 	return bad
 }

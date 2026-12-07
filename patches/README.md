@@ -1,12 +1,12 @@
 # The reference patch for Agent Substrate on EKS
 
-`substrate-v1.0.0-eks.patch` is the set of changes Agent Substrate v1.0.0
+`substrate-v1.0.1-eks.patch` is the set of changes Agent Substrate v1.0.1
 needs to install on EKS with Amazon S3, written as one patch against the
 release. The installer does not apply it: it makes the same changes with a
 kustomize Component and one Go patch in
 [`native/deploy/eks`](../native/deploy/eks). `make -C native parity` (and the
 `native` workflow on every pull request) renders both on a fresh clone of
-v1.0.0 and fails if their manifests or their Go changes differ.
+v1.0.1 and fails if their manifests or their Go changes differ.
 
 | File | Change |
 |---|---|

@@ -86,14 +86,14 @@ release with no version), refuses it unless its sha256 matches
 where the source mode clones) and starts it with the remaining flags:
 
 ```bash
-./native/install.sh --from-release v2.0.0 --dry-run
+./native/install.sh --from-release v2.3.0 --dry-run
 curl -fsSL https://raw.githubusercontent.com/csantanapr/eks-agent-substrate/main/native/install.sh | bash -s -- --from-release
 ```
 
 By hand, for Linux on x86_64 (`darwin`, `arm64` for an Apple silicon Mac):
 
 ```bash
-VERSION=v2.0.0 OS=linux ARCH=amd64
+VERSION=v2.3.0 OS=linux ARCH=amd64
 ARCHIVE="substrate-eks_${VERSION#v}_${OS}_${ARCH}.tar.gz"
 curl -fsSLO "https://github.com/csantanapr/eks-agent-substrate/releases/download/${VERSION}/${ARCHIVE}"
 curl -fsSLO "https://github.com/csantanapr/eks-agent-substrate/releases/download/${VERSION}/checksums.txt"
@@ -214,7 +214,7 @@ the notes printed on exit.
 |---|---|---|
 | `--cluster` | `CLUSTER_NAME` | Preselects this cluster, or the name of a new one. |
 | `--region`, `--profile` | `AWS_REGION`, `AWS_PROFILE` | The AWS Region and shared config profile. |
-| `--tag` | `SUBSTRATE_TAG` (`v1.0.0`) | The Substrate release to install. |
+| `--tag` | `SUBSTRATE_TAG` (`v1.0.1`) | The Substrate release to install. |
 | `--image-repo` | `SUBSTRATE_IMAGE_REPO` (`ghcr.io/agent-substrate/substrate`) | Where the release's images come from. |
 | `--sandbox-classes` | `SANDBOX_CLASSES` (`gvisor,microvm`) | The sandbox classes, in any combination of `gvisor`, `microvm` and `nitro` (the AWS Nitro sandbox: Auto Mode, or the `nitro` node group with `--nitro-compute node-group`). They decide a new cluster's node groups. |
 | `--database` | `rds` | `rds` (Amazon RDS for PostgreSQL) or `bundled` (in-cluster PostgreSQL). |
@@ -271,7 +271,7 @@ class with `NITRO_COMPUTE=node-group`. The `nitro` group needs
 groups](../README.md#nitro-sandbox-on-node-groups).
 
 `ate-setup` gets `--sandbox-classes gvisor`, plus `microvm` with the
-`microvm` class: in v1.0.0 its `gvisor` class is the `gvisor-default`
+`microvm` class: in v1.0.1 its `gvisor` class is the `gvisor-default`
 SandboxConfig, which every gVisor-class pool resolves (the Nitro sandbox's
 `counter-iso` and mode 3's too), and `microvm` stages the Kata assets in S3
 and applies their SandboxConfig. The `nitro` class installs `mode3-iso`,
@@ -521,7 +521,7 @@ Upstream `ate-setup` uses `gs://` for every install outside Kind, so that
 change stays a Go patch in `deploy/eks/patches/`.
 
 The overlay renders the same manifests, and the same Go change, as the
-reference patch `patches/substrate-v1.0.0-eks.patch` on the same release. `make parity`
+reference patch `patches/substrate-v1.0.1-eks.patch` on the same release. `make parity`
 checks this on a fresh clone of upstream, and CI runs it on every pull request.
 
 ## Picking up substrate-gke's improvements

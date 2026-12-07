@@ -515,7 +515,7 @@ func TestRunRefusesAPluginThatNeedsRDSOnTheBundledDatabase(t *testing.T) {
 	if len(f.log) != 0 {
 		t.Errorf("ran with no control plane: %q", f.log)
 	}
-	o.Running = "v1.0.0"
+	o.Running = "v1.0.1"
 	if err := Run(context.Background(), io.Discard, ActionDeploy, []string{"rot"}, o); err != nil {
 		t.Fatal(err)
 	}

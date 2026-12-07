@@ -21,7 +21,7 @@ To keep using the scripts, check out tag
 fixes for v1 go on branch
 [`release-1.0`](https://github.com/csantanapr/eks-agent-substrate/tree/release-1.0).
 These are this repository's versions. The Agent Substrate release it installs
-is set on its own, by `SUBSTRATE_TAG` (v1.0.0 by default).
+is set on its own, by `SUBSTRATE_TAG` (v1.0.1 by default).
 
 No application is exposed: every Service is ClusterIP, the database and
 buckets are private, and you reach the demos with port forwards. The
@@ -99,13 +99,13 @@ match, and extracts it to `~/.substrate-eks-releases/<version>`
 version's directory, so a new version starts from the defaults again:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/csantanapr/eks-agent-substrate/main/native/install.sh | bash -s -- --from-release v2.0.0 --dry-run
+curl -fsSL https://raw.githubusercontent.com/csantanapr/eks-agent-substrate/main/native/install.sh | bash -s -- --from-release v2.3.0 --dry-run
 ```
 
 Or by hand, here for Linux on x86_64:
 
 ```bash
-VERSION=v2.0.0 OS=linux ARCH=amd64
+VERSION=v2.3.0 OS=linux ARCH=amd64
 ARCHIVE="substrate-eks_${VERSION#v}_${OS}_${ARCH}.tar.gz"
 curl -fsSLO "https://github.com/csantanapr/eks-agent-substrate/releases/download/${VERSION}/${ARCHIVE}"
 curl -fsSLO "https://github.com/csantanapr/eks-agent-substrate/releases/download/${VERSION}/checksums.txt"
@@ -828,7 +828,7 @@ make -C native verify CLUSTER_NAME=my-substrate AWS_REGION=us-west-2 AWS_PROFILE
 `verify` suspends and resumes one counter actor per sandbox class and passes
 when its memory, file and root filesystem counters all continue and the
 snapshot is in the S3 bucket. By hand, with the `kubectl-ate` the demo built
-(`~/.cache/substrate-eks/bin/kubectl-ate-v1.0.0`; `~/Library/Caches` on
+(`~/.cache/substrate-eks/bin/kubectl-ate-v1.0.1`; `~/Library/Caches` on
 macOS) on your `PATH` as `kubectl-ate`:
 
 ```bash

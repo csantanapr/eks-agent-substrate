@@ -13,7 +13,7 @@ import (
 var testFork = &Source{Repo: "https://example.invalid/fork.git", Commit: "9f36a0d7f2abca950f25fc7bd023752d3852504c",
 	Tag: "v1.0.0-fork", ImageRepo: "ghcr.io/example/fork"}
 
-var upstream = Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate", Repo: UpstreamRepo, Ref: "v1.0.0"}
+var upstream = Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate", Repo: UpstreamRepo, Ref: "v1.0.1"}
 
 var forkRelease = Release{Tag: "v1.0.0-fork", ImageRepo: "ghcr.io/example/fork", Repo: "https://example.invalid/fork.git",
 	Ref: "9f36a0d7f2abca950f25fc7bd023752d3852504c"}
@@ -24,7 +24,7 @@ func releaseFixture(t *testing.T, f *fakeCluster) Options {
 	o := runFixture(t, f, nil)
 	Register(Plugin{ID: "fork", Order: 4, Needs: Needs{Preview: []string{"NetworkWorkers"}, Source: testFork},
 		Deploy: hook(f, "deploy fork", nil), Verify: hook(f, "verify fork", nil), Remove: hook(f, "remove fork", nil)})
-	o.Release = Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate"}
+	o.Release = Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate"}
 	return o
 }
 
@@ -62,16 +62,16 @@ func TestReadReleaseWithAndWithoutASource(t *testing.T) {
 // that do not keep the --tag one.
 func TestChosenRelease(t *testing.T) {
 	releaseFixture(t, &fakeCluster{})
-	if got := ChosenRelease([]string{"base", "fork"}, "v1.0.0", "ghcr.io/agent-substrate/substrate"); got != forkRelease {
+	if got := ChosenRelease([]string{"base", "fork"}, "v1.0.1", "ghcr.io/agent-substrate/substrate"); got != forkRelease {
 		t.Errorf("with fork: %+v", got)
 	}
 	for _, ids := range [][]string{nil, {"base"}, {"no-such-plugin", "fork"}} {
-		if got := ChosenRelease(ids, "v1.0.0", "ghcr.io/agent-substrate/substrate"); got != upstream {
+		if got := ChosenRelease(ids, "v1.0.1", "ghcr.io/agent-substrate/substrate"); got != upstream {
 			t.Errorf("%v: %+v", ids, got)
 		}
 	}
-	if SourceOf("v1.0.0-fork") != "fork" || SourceOf("v1.0.0") != "" {
-		t.Errorf("SourceOf: %q %q", SourceOf("v1.0.0-fork"), SourceOf("v1.0.0"))
+	if SourceOf("v1.0.0-fork") != "fork" || SourceOf("v1.0.1") != "" {
+		t.Errorf("SourceOf: %q %q", SourceOf("v1.0.0-fork"), SourceOf("v1.0.1"))
 	}
 }
 
@@ -194,7 +194,7 @@ func TestLocateKeysTheTreeByOverlayAndRegion(t *testing.T) {
 	if again := upstream.Locate("/trees", "aaaa", "us-west-2"); again.Tree != base.Tree {
 		t.Errorf("same inputs: %s, %s", base.Tree, again.Tree)
 	}
-	if filepath.Dir(base.Tree) != "/trees" || !strings.HasPrefix(filepath.Base(base.Tree), "substrate-v1.0.0-") {
+	if filepath.Dir(base.Tree) != "/trees" || !strings.HasPrefix(filepath.Base(base.Tree), "substrate-v1.0.1-") {
 		t.Errorf("tree %s", base.Tree)
 	}
 	moved := upstream
@@ -234,7 +234,7 @@ func TestRunRemoveOnAnotherRunningReleaseGivesTheReinstall(t *testing.T) {
 	}{
 		{"v1.0.0-fork", true, forkRelease},
 		{"v0.9.0", true, Release{Tag: "v0.9.0", ImageRepo: "ghcr.io/agent-substrate/substrate", Repo: UpstreamRepo, Ref: "v0.9.0"}},
-		{"v1.0.0", false, Release{}},
+		{"v1.0.1", false, Release{}},
 		{"", false, Release{}},
 	} {
 		f := &fakeCluster{record: "base,top"}
@@ -257,7 +257,7 @@ func TestRunRemoveOnAnotherRunningReleaseGivesTheReinstall(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := out.String()
-		fix := strings.Contains(s, NeedsKeptLine+"top; it runs Substrate "+tc.running+", not the install's v1.0.0, so a control plane deploy is refused: "+
+		fix := strings.Contains(s, NeedsKeptLine+"top; it runs Substrate "+tc.running+", not the install's v1.0.1, so a control plane deploy is refused: "+
 			"to drop them, run --remove-control-plane, then install again with ")
 		deploy := strings.Contains(s, "run --deploy-control-plane again")
 		if fix != tc.reinstall || deploy == tc.reinstall {
@@ -266,7 +266,7 @@ func TestRunRemoveOnAnotherRunningReleaseGivesTheReinstall(t *testing.T) {
 		if removedOn != want {
 			t.Errorf("running %q: removed on %+v, want %+v", tc.running, removedOn, want)
 		}
-		if said := strings.Contains(s, "Removing on Substrate "+want.Tag+", the release demo runs (not v1.0.0)"); said != tc.reinstall {
+		if said := strings.Contains(s, "Removing on Substrate "+want.Tag+", the release demo runs (not v1.0.1)"); said != tc.reinstall {
 			t.Errorf("running %q: said the release it removes on %v:\n%s", tc.running, said, s)
 		}
 	}
@@ -278,13 +278,13 @@ func TestReinstallFix(t *testing.T) {
 	releaseFixture(t, &fakeCluster{})
 	for have, want := range map[string]string{
 		"v1.0.0-fork": "with or without --plugins fork",
-		"v0.9.0":      "with --tag v1.0.0",
+		"v0.9.0":      "with --tag v1.0.1",
 	} {
-		if got := ReinstallFix(have, "v1.0.0"); !strings.HasPrefix(got, "run --remove-control-plane, then install again ") || !strings.HasSuffix(got, want) {
+		if got := ReinstallFix(have, "v1.0.1"); !strings.HasPrefix(got, "run --remove-control-plane, then install again ") || !strings.HasSuffix(got, want) {
 			t.Errorf("%s: %q", have, got)
 		}
 	}
-	if got := ReinstallFix("v1.0.0", "v1.0.0-fork"); !strings.HasSuffix(got, "--plugins fork") {
+	if got := ReinstallFix("v1.0.1", "v1.0.0-fork"); !strings.HasSuffix(got, "--plugins fork") {
 		t.Errorf("to the fork: %q", got)
 	}
 }
@@ -296,13 +296,13 @@ func TestReinstallFixNamesEveryPluginOfTheRelease(t *testing.T) {
 	releaseFixture(t, &fakeCluster{})
 	same := *testFork
 	Register(Plugin{ID: "fork-b", Order: 6, Needs: Needs{Preview: []string{"NetworkWorkers"}, Source: &same}})
-	if got := ReinstallFix("v1.0.0-fork", "v1.0.0"); !strings.HasSuffix(got, "with or without --plugins fork or fork-b") {
+	if got := ReinstallFix("v1.0.0-fork", "v1.0.1"); !strings.HasSuffix(got, "with or without --plugins fork or fork-b") {
 		t.Errorf("two plugins: %q", got)
 	}
 	if got := SourcesOf("v1.0.0-fork"); !slices.Equal(got, []string{"fork", "fork-b"}) || SourceOf("v1.0.0-fork") != "fork" {
 		t.Errorf("SourcesOf = %q, SourceOf = %q", got, SourceOf("v1.0.0-fork"))
 	}
-	if got := SourcesOf("v1.0.0"); len(got) != 0 {
-		t.Errorf("SourcesOf(v1.0.0) = %q", got)
+	if got := SourcesOf("v1.0.1"); len(got) != 0 {
+		t.Errorf("SourcesOf(v1.0.1) = %q", got)
 	}
 }

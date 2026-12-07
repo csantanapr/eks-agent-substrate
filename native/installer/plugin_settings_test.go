@@ -73,7 +73,7 @@ func TestPluginActionReadsPluginSettingsFromTheConfigFiles(t *testing.T) {
 		{"only in config.local.env", nil, `probe WHATSAPP_PEER="+15555550100"`},
 		{"exported too", []string{"WHATSAPP_PEER=+15555550199"}, `probe WHATSAPP_PEER="+15555550199"`},
 	} {
-		err, out := runMainIn(t, checkout, append([]string{settingsProbe + "=1"}, tc.exported...), cluster("", "v1.0.0"),
+		err, out := runMainIn(t, checkout, append([]string{settingsProbe + "=1"}, tc.exported...), cluster("", "v1.0.1"),
 			"--plugin-action", "verify", "--plugins", "settings-probe", "--eks-overlay", overlay)
 		if err != nil || !strings.Contains(out, tc.want) || !strings.Contains(out, `probe EFS_ADDON_VERSION="v9.9.9-eksbuild.1"`) ||
 			!strings.Contains(out, "Plugin ready: settings-probe") {
@@ -116,7 +116,7 @@ func TestPluginActionChecksSettingsBeforeTheCluster(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		err, out := runMainIn(t, checkout, nil, cluster("", "v1.0.0"),
+		err, out := runMainIn(t, checkout, nil, cluster("", "v1.0.1"),
 			"--plugin-action", "deploy", "--plugins", "openclaw", "--eks-overlay", overlay)
 		reached := strings.Contains(out, controlplane.KubeconfLine)
 		if tc.refused && (err == nil || !strings.Contains(out, "plugin openclaw: ") || !strings.Contains(out, "set OPENCLAW_GATEWAY_IMAGE to") || reached) {

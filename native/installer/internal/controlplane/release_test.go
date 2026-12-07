@@ -15,8 +15,8 @@ import (
 )
 
 // Both ways, for each kind of release change: a deploy over an installed
-// control plane of another release (v1.0.0 to the fork, the fork back to
-// v1.0.0, one tag to another) is refused after the record and probe reads
+// control plane of another release (v1.0.1 to the fork, the fork back to
+// v1.0.1, one tag to another) is refused after the record and probe reads
 // and before anything is fetched, applied or recorded, naming the fix; a
 // deploy at the release installed (adding a plugin with needs) and one on a
 // cluster with no readable release go on.
@@ -30,16 +30,16 @@ func TestDeployRefusesAReleaseChange(t *testing.T) {
 		chosen    []string
 		refused   string // what the refusal names; "" goes on
 	}{
-		{name: "v1.0.0 to the fork", installed: installed("v1.0.0"), tag: "v1.0.0", chosen: []string{"cp-test-fork"},
-			refused: "runs Substrate v1.0.0, not v1.0.0-fork"},
-		{name: "the fork back to v1.0.0", installed: installed("v1.0.0-fork"), tag: "v1.0.0",
-			refused: "runs Substrate v1.0.0-fork, not v1.0.0"},
-		{name: "one tag to another", installed: installed("v1.0.0"), tag: "v1.0.1",
-			refused: "runs Substrate v1.0.0, not v1.0.1"},
-		{name: "same release, a plugin with needs added", installed: installed("v1.0.0"), tag: "v1.0.0", chosen: []string{"cp-test-gate"}},
-		{name: "same fork release, recorded", installed: installed("v1.0.0-fork"), tag: "v1.0.0", record: []string{"cp-test-fork"}, chosen: []string{"cp-test-gate"}},
-		{name: "nothing installed", tag: "v1.0.0", chosen: []string{"cp-test-fork"}},
-		{name: "release not readable", installed: probe.Result{Installed: true}, tag: "v1.0.0", chosen: []string{"cp-test-fork"}},
+		{name: "v1.0.1 to the fork", installed: installed("v1.0.1"), tag: "v1.0.1", chosen: []string{"cp-test-fork"},
+			refused: "runs Substrate v1.0.1, not v1.0.0-fork"},
+		{name: "the fork back to v1.0.1", installed: installed("v1.0.0-fork"), tag: "v1.0.1",
+			refused: "runs Substrate v1.0.0-fork, not v1.0.1"},
+		{name: "one tag to another", installed: installed("v1.0.1"), tag: "v1.0.0",
+			refused: "runs Substrate v1.0.1, not v1.0.0"},
+		{name: "same release, a plugin with needs added", installed: installed("v1.0.1"), tag: "v1.0.1", chosen: []string{"cp-test-gate"}},
+		{name: "same fork release, recorded", installed: installed("v1.0.0-fork"), tag: "v1.0.1", record: []string{"cp-test-fork"}, chosen: []string{"cp-test-gate"}},
+		{name: "nothing installed", tag: "v1.0.1", chosen: []string{"cp-test-fork"}},
+		{name: "release not readable", installed: probe.Result{Installed: true}, tag: "v1.0.1", chosen: []string{"cp-test-fork"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &deployFakes{installed: tc.installed, record: tc.record}
@@ -73,12 +73,12 @@ func TestSameReleaseNamesTheFix(t *testing.T) {
 	t.Cleanup(func() { readInstalled = prev })
 	for have, want := range map[string]string{
 		"v1.0.0-fork": "with or without --plugins cp-test-fork",
-		"v1.0.1":      "with --tag v1.0.0",
+		"v1.0.0":      "with --tag v1.0.1",
 	} {
 		readInstalled = func(context.Context, string) (probe.Result, error) {
 			return probe.Result{Installed: true, Atelet: true, Version: have}, nil
 		}
-		err := SameRelease(context.Background(), "/kc", "demo", plugin.Release{Tag: "v1.0.0"})
+		err := SameRelease(context.Background(), "/kc", "demo", plugin.Release{Tag: "v1.0.1"})
 		if err == nil || !strings.HasSuffix(err.Error(), want) {
 			t.Errorf("installed %s: %v, want it to end %q", have, err, want)
 		}
@@ -96,19 +96,19 @@ func TestSameReleaseNamesTheFix(t *testing.T) {
 func TestDeleteRunsOnTheInstallsRelease(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		tag       string // --tag; "" is opts()'s v1.0.0
+		tag       string // --tag; "" is opts()'s v1.0.1
 		record    []string
 		installed string
 		fork      bool
 		want      string // the upstream tag removed on, when not the fork
 	}{
-		{name: "upstream", installed: "v1.0.0", want: "v1.0.0"},
-		{name: "nothing readable", installed: "", want: "v1.0.0"},
-		{name: "nothing readable, another --tag", tag: "v1.0.1", installed: "", want: "v1.0.1"},
+		{name: "upstream", installed: "v1.0.1", want: "v1.0.1"},
+		{name: "nothing readable", installed: "", want: "v1.0.1"},
+		{name: "nothing readable, another --tag", tag: "v1.0.0", installed: "", want: "v1.0.0"},
 		{name: "fork recorded", record: []string{"cp-test-fork"}, installed: "v1.0.0-fork", fork: true},
 		{name: "fork running, its plugin removed", installed: "v1.0.0-fork", fork: true},
 		{name: "another unknown release running", installed: "v0.9.0", want: "v0.9.0"},
-		{name: "--tag names the next release", tag: "v1.0.1", installed: "v1.0.0", want: "v1.0.0"},
+		{name: "--tag names the next release", tag: "v1.0.0", installed: "v1.0.1", want: "v1.0.1"},
 	} {
 		o, calls, _ := deleteEnv(t, nil, nil)
 		if tc.tag != "" {
@@ -193,8 +193,8 @@ func TestTreesAreKeyedByTheOverlay(t *testing.T) {
 		t.Errorf("another overlay or Region shares a tree: %q", f.trees)
 	}
 	for _, d := range f.trees {
-		if filepath.Dir(d) != o.TreeRoot || !strings.HasPrefix(filepath.Base(d), "substrate-v1.0.0-") || len(filepath.Base(d)) != len("substrate-v1.0.0-")+8 {
-			t.Errorf("tree %s is not <tree root>/substrate-v1.0.0-<8 hex>", d)
+		if filepath.Dir(d) != o.TreeRoot || !strings.HasPrefix(filepath.Base(d), "substrate-v1.0.1-") || len(filepath.Base(d)) != len("substrate-v1.0.1-")+8 {
+			t.Errorf("tree %s is not <tree root>/substrate-v1.0.1-<8 hex>", d)
 		}
 	}
 }

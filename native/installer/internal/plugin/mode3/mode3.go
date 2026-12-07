@@ -23,8 +23,8 @@
 //
 // The fork is the install's one release (plugin.Release): the demo's and the
 // other plugins' worker pools run its worker images too, because its
-// controller gives every worker the NetworkWorkers gate, on which an upstream
-// v1.0.0 worker exits.
+// controller gives every worker the NetworkWorkers gate, on which an
+// upstream v1.0.x worker exits.
 //
 // It makes no AWS resources of its own, so it has no setup-aws half.
 package mode3

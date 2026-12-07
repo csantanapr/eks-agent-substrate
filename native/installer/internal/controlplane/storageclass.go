@@ -1,7 +1,7 @@
 package controlplane
 
 // The StorageClass prerequisite: encrypted gp3 EBS volumes that carry this
-// deployment's tags. ate-setup v1.0.0 deploys the bundled PostgreSQL and
+// deployment's tags. ate-setup v1.0.1 deploys the bundled PostgreSQL and
 // waits for it before it applies the rest of its render, so the class cannot
 // ride in the overlay (GKE's dynamic-rwo is built in). The deploy renders it
 // here and applies it first, from kubectl's stdin.

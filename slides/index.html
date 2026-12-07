@@ -154,7 +154,7 @@
   <aside class="notes">
     <p>This talk has <b>two goals</b>.</p>
     <ul>
-      <li>Show that <b>Agent Substrate v1.0.0 runs on EKS</b> with the AWS services you already use.</li>
+      <li>Show that <b>Agent Substrate v1.0.1 runs on EKS</b> with the AWS services you already use.</li>
       <li>Be clear about what still needs a <b>small patch</b> today.</li>
       <li>Lay out <b>where AWS can contribute back</b>, so a production install needs no patch.</li>
     </ul>
@@ -177,7 +177,7 @@
     </div>
     <div class="card">
       <h3>Everything shown runs on</h3>
-      <p><span class="pill">Agent Substrate v1.0.0</span><span class="pill">EKS 1.37</span><span class="pill">Amazon Linux 2023</span>
+      <p><span class="pill">Agent Substrate v1.0.1</span><span class="pill">EKS 1.37</span><span class="pill">Amazon Linux 2023</span>
       <span class="pill">m8i (nested virt)</span><span class="pill">S3</span><span class="pill">RDS for PostgreSQL 18</span>
       <span class="pill">Secrets Manager</span><span class="pill">ECR</span><span class="pill">Bedrock</span>
       <span class="pill">EFS</span><span class="pill">S3 Files</span></p>
@@ -385,7 +385,7 @@
 <section class="slide readable">
   <h2>Every Substrate dependency maps to an AWS service</h2>
   <table>
-    <tr><th>Agent Substrate needs</th><th>On AWS</th><th>Status in v1.0.0</th></tr>
+    <tr><th>Agent Substrate needs</th><th>On AWS</th><th>Status in v1.0.1</th></tr>
     <tr><td>PodCertificate + ClusterTrustBundle</td><td>EKS 1.37 (both GA)</td><td class="ok">works, no flags</td></tr>
     <tr><td>Snapshot object store</td><td>Amazon S3</td><td class="ok">works</td></tr>
     <tr><td>microVM guest assets</td><td>S3 asset bucket</td><td class="warn">works; small patch for S3</td></tr>
@@ -606,7 +606,7 @@
       <rect x="1160" y="1" width="558" height="558" rx="18" fill="#1d2733" stroke="#ff9900" stroke-width="2.5"/>
       <g font-size="21">
         <!-- gVisor -->
-        <text x="15" y="40"><tspan fill="#3ecf8e" font-weight="700" font-size="26">1 · gVisor</tspan><tspan dx="12" fill="#9aa7b4" font-size="20">v1.0.0</tspan></text>
+        <text x="15" y="40"><tspan fill="#3ecf8e" font-weight="700" font-size="26">1 · gVisor</tspan><tspan dx="12" fill="#9aa7b4" font-size="20">v1.0.1</tspan></text>
         <rect x="15" y="64" width="530" height="424" rx="14" fill="#161d26" stroke="#ff9900" stroke-width="2"/>
         <text x="37" y="98"><tspan fill="#ff9900" font-weight="700">EC2 node</tspan><tspan dx="12" fill="#9aa7b4" font-size="18">gVisor node group</tspan></text>
         <rect x="37" y="116" width="140" height="44" rx="10" fill="#0b1016" stroke="#9aa7b4" stroke-width="1.5"/>
@@ -626,7 +626,7 @@
         <text x="280" y="530" text-anchor="middle"><tspan fill="#3ecf8e" font-weight="700">soft isolation</tspan><tspan fill="#9aa7b4">: a userspace kernel</tspan></text>
 
         <!-- microVM -->
-        <text x="595" y="40"><tspan fill="#b18cff" font-weight="700" font-size="26">2 · microVM</tspan><tspan dx="12" fill="#9aa7b4" font-size="20">v1.0.0</tspan></text>
+        <text x="595" y="40"><tspan fill="#b18cff" font-weight="700" font-size="26">2 · microVM</tspan><tspan dx="12" fill="#9aa7b4" font-size="20">v1.0.1</tspan></text>
         <rect x="595" y="64" width="530" height="424" rx="14" fill="#161d26" stroke="#ff9900" stroke-width="2"/>
         <text x="617" y="98"><tspan fill="#ff9900" font-weight="700">EC2 node</tspan><tspan dx="12" fill="#9aa7b4" font-size="18">nested virtualization on</tspan></text>
         <rect x="617" y="116" width="140" height="44" rx="10" fill="#0b1016" stroke="#9aa7b4" stroke-width="1.5"/>
@@ -666,9 +666,9 @@
   </div>
   <p class="muted" style="margin:.8rem 0 0">Mode 3 runs on images from the proposal branch, <code>ghcr.io/csantanapr/substrate</code>. The installer turns it on.</p>
   <aside class="notes">
-    <p>Mode 3 is a <b>proposal for upstream</b>, not part of v1.0.0. The worker Pod itself runs as an <b>AWS Nitro Sandbox</b>.</p>
+    <p>Mode 3 is a <b>proposal for upstream</b>, not part of v1.0.1. The worker Pod itself runs as an <b>AWS Nitro Sandbox</b>.</p>
     <ul>
-      <li><i>point at the left two columns</i> The two modes in v1.0.0: <b>gVisor is soft isolation</b>, a userspace kernel; <b>microVM is VM isolation</b>, Cloud Hypervisor with its own guest kernel.</li>
+      <li><i>point at the left two columns</i> The two modes in v1.0.1: <b>gVisor is soft isolation</b>, a userspace kernel; <b>microVM is VM isolation</b>, Cloud Hypervisor with its own guest kernel.</li>
       <li><i>point at the right column</i> In mode 3, <b>each worker Pod is its own Nitro sandbox</b>, on RuntimeClass <code>isolated-sandbox</code>. That is <b>hardware isolation</b> from AWS Nitro, per Pod.</li>
       <li>EKS Auto Mode launches the nodes for these Pods. <b>No node group and no extra runtime</b> to install.</li>
       <li>The sandbox can't see the node's files, so atelet reaches the worker over <b>mutual TLS on the Pod network</b>, through the <code>atelet-workers</code> Service on port 8087, and moves sandbox assets and snapshots through a <b>staging service</b>.</li>
@@ -1022,7 +1022,7 @@ export ATE_API_POSTGRES_READ_WRITE_CONNECTION_STRING=…
 
 ate-setup deploy ate-system \
   --image-repo ghcr.io/agent-substrate/substrate \
-  --image-tag v1.0.0 \
+  --image-tag v1.0.1 \
   --snapshot-location s3://&lt;snapshots&gt;/ \
   --ateapi-postgres-server-ca-file global-bundle.pem \
   --sandbox-classes gvisor,microvm</code></pre>
@@ -1662,7 +1662,7 @@ curl localhost:8001     <span class="c"># resumes</span></code></pre>
   <h2>What works on EKS today, and the rough edges</h2>
   <div class="grid2">
     <div class="card roomy">
-      <h3 class="ok">Works with v1.0.0</h3>
+      <h3 class="ok">Works with v1.0.1</h3>
       <ul>
         <li>Published images on stock EKS 1.37 and AL2023</li>
         <li>gVisor and microVM suspend and resume</li>
@@ -1683,7 +1683,7 @@ curl localhost:8001     <span class="c"># resumes</span></code></pre>
     </div>
   </div>
   <aside class="notes">
-    <p><i>Left:</i> what <b>works on EKS with v1.0.0</b>. <i>Right:</i> the <b>rough edges</b>.</p>
+    <p><i>Left:</i> what <b>works on EKS with v1.0.1</b>. <i>Right:</i> the <b>rough edges</b>.</p>
     <ul>
       <li>Works with the <b>published images</b> on a <b>stock EKS 1.37</b> cluster with AL2023 nodes.</li>
       <li>These all use <b>Pod Identity</b>:

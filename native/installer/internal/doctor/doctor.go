@@ -61,7 +61,7 @@ func tool(name, fix string, args ...string) Check {
 
 // goFix says why an install needs Go even from the release binaries: the
 // control plane step runs `go run ./cmd/ate-setup` in the Agent Substrate
-// tree, whose go.mod (v1.0.0) asks for 1.27, and the counter demo and the
+// tree, whose go.mod (v1.0.1) asks for 1.27, and the counter demo and the
 // plugins that build an image or kubectl-ate build from that tree too. Go
 // runs with GOTOOLCHAIN=local, so an older Go cannot fetch 1.27 itself. A
 // --dry-run runs none of them and checks nothing (main's simChecks).

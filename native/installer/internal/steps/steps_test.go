@@ -77,7 +77,7 @@ func TestPhaseRowsMatchOnlyTheirOwnStepLine(t *testing.T) {
 	}
 }
 
-// The marker lines of a real install on sub-native (us-west-2, v1.0.0), in
+// The marker lines of a real install on sub-native (us-west-2, v1.0.1), in
 // the order Deploy prints them since it reads the plugin record before the
 // fetch (kubeconfig first). Each must light exactly the next row: a row lit
 // out of order ticks the rows it skipped, which is how the first live run
@@ -86,7 +86,7 @@ func TestControlPlaneChecklistFollowsRealMarkerOrder(t *testing.T) {
 	real := []string{
 		"Writing kubeconfig /home/u/.cache/substrate-eks/kubeconfig/sub-native.us-west-2.yaml",
 		"Control plane carries plugins: efs",
-		"Fetching substrate v1.0.0 from https://github.com/agent-substrate/substrate.git",
+		"Fetching substrate v1.0.1 from https://github.com/agent-substrate/substrate.git",
 		"substrate-eks EKS overlay: added deploy/eks to manifests/ate-install/base/kustomization.yaml",
 		"Applying cluster prerequisites: StorageClass substrate-eks-auto-ebs (ebs.csi.eks.amazonaws.com, encrypted gp3, 3 volume tags)",
 		"[step]: prepare_microvm_deps",

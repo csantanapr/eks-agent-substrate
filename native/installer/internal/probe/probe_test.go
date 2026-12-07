@@ -63,9 +63,9 @@ func TestInstalledClusterReportsItsVersion(t *testing.T) {
 	r := checkThenParse(t, fakeKubectl(map[string]string{
 		"namespace":  "ate-system",
 		"daemonset":  "daemonset.apps/atelet",
-		"deployment": "ghcr.io/agent-substrate/substrate/ate-api-server:v1.0.0@sha256:" + strings.Repeat("0", 64),
+		"deployment": "ghcr.io/agent-substrate/substrate/ate-api-server:v1.0.1@sha256:" + strings.Repeat("0", 64),
 	}, nil))
-	if !r.Installed || r.Partial() || r.Version != "v1.0.0" || r.Badge() != "installed v1.0.0" {
+	if !r.Installed || r.Partial() || r.Version != "v1.0.1" || r.Badge() != "installed v1.0.1" {
 		t.Errorf("installed cluster read as %+v (%s)", r, r.Badge())
 	}
 }
@@ -102,9 +102,9 @@ func TestFailedReadsAreErrors(t *testing.T) {
 // leaves them unknown, never "none", and the cluster still reads installed.
 func TestInstalledPluginsAreReadFromTheRecord(t *testing.T) {
 	full := map[string]string{"namespace": "ate-system", "daemonset": "daemonset.apps/atelet",
-		"deployment": "ghcr.io/x/ate-api-server:v1.0.0", "configmap": recordJSON("mode3,efs")}
+		"deployment": "ghcr.io/x/ate-api-server:v1.0.1", "configmap": recordJSON("mode3,efs")}
 	r := checkThenParse(t, fakeKubectl(full, nil))
-	if !r.PluginsRead || strings.Join(r.Plugins, ",") != "efs,mode3" || r.Version != "v1.0.0" || !r.Atelet {
+	if !r.PluginsRead || strings.Join(r.Plugins, ",") != "efs,mode3" || r.Version != "v1.0.1" || !r.Atelet {
 		t.Errorf("recorded plugins read as %+v", r)
 	}
 	partial := map[string]string{"namespace": "ate-system", "configmap": recordJSON("efs")}
@@ -116,7 +116,7 @@ func TestInstalledPluginsAreReadFromTheRecord(t *testing.T) {
 		t.Errorf("no record read as %+v, want read with no plugins", r)
 	}
 	r = checkThenParse(t, fakeKubectl(full, map[string]error{"configmap": errors.New("forbidden")}))
-	if r.PluginsRead || len(r.Plugins) != 0 || !r.Installed || r.Version != "v1.0.0" {
+	if r.PluginsRead || len(r.Plugins) != 0 || !r.Installed || r.Version != "v1.0.1" {
 		t.Errorf("an unreadable record read as %+v, want unknown plugins on an installed cluster", r)
 	}
 }
@@ -265,8 +265,8 @@ func TestParseInstalledNeedsTheMarker(t *testing.T) {
 
 func TestImageTagVersion(t *testing.T) {
 	for ref, want := range map[string]string{
-		"ghcr.io/agent-substrate/substrate/ate-api-server:v1.0.0":            "v1.0.0",
-		"registry:5000/ate-api-server:v1.0.1@sha256:abc":                     "v1.0.1",
+		"ghcr.io/agent-substrate/substrate/ate-api-server:v1.0.1":            "v1.0.1",
+		"registry:5000/ate-api-server:v1.0.0@sha256:abc":                     "v1.0.0",
 		"registry:5000/ate-api-server@sha256:abc":                            "",
 		"ko.local/ate-api-server:latest":                                     "",
 		"111122223333.dkr.ecr.us-west-2.amazonaws.com/x/ate-api-server:v2.0": "v2.0",
@@ -279,7 +279,7 @@ func TestImageTagVersion(t *testing.T) {
 
 // The dry run's fixtures cover each badge.
 func TestSimLinesCoverEveryState(t *testing.T) {
-	for name, want := range map[string]string{"x-installed": "installed v1.0.0", "x-partial": "partial install",
+	for name, want := range map[string]string{"x-installed": "installed v1.0.1", "x-partial": "partial install",
 		"x-leftover": "partial install: plugins efs, mode3-iso", "x": "ready"} {
 		r, err := ParseInstalled([]string{SimLine(name)})
 		if err != nil || r.Badge() != want {

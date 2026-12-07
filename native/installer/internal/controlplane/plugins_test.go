@@ -28,7 +28,7 @@ func TestFetchTreeByTagOrCommit(t *testing.T) {
 		ref  string
 		want []string
 	}{
-		{"v1.0.0", []string{"git clone --quiet --depth 1 --branch v1.0.0 R STAGE"}},
+		{"v1.0.1", []string{"git clone --quiet --depth 1 --branch v1.0.1 R STAGE"}},
 		{forkCommit, []string{
 			"git init --quiet --initial-branch=substrate STAGE",
 			"git -C STAGE fetch --quiet --depth 1 R " + forkCommit,
@@ -364,7 +364,7 @@ func TestDeployWithoutPluginsOrFailingRecordsNothing(t *testing.T) {
 	if err := Deploy(context.Background(), io.Discard, o); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(f.calls, "fetch "+DefaultRepo+" v1.0.0") || slices.ContainsFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "commit") }) {
+	if !slices.Contains(f.calls, "fetch "+DefaultRepo+" v1.0.1") || slices.ContainsFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "commit") }) {
 		t.Errorf("calls = %q", f.calls)
 	}
 	if len(f.recorded) != 0 {

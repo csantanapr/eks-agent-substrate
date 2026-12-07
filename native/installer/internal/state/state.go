@@ -500,7 +500,7 @@ func (s *Setup) Karpenter() bool {
 // Defaults the installer passes on, and the flag defaults of its
 // subcommands: a child given no --image-repo or --sandbox-classes uses these.
 const (
-	DefaultTag       = "v1.0.0"
+	DefaultTag       = "v1.0.1"
 	DefaultImageRepo = "ghcr.io/agent-substrate/substrate"
 	// DefaultSandboxClasses are config.env's SANDBOX_CLASSES: the gvisor and
 	// microvm classes, so a default install makes the three node groups.

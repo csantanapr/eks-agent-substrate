@@ -55,7 +55,7 @@ const UpstreamRepo = "https://github.com/agent-substrate/substrate.git"
 // built from the tree (the counter, the credential provider's probe,
 // kubectl-ate) all use it: a worker image of another release can reject what
 // the control plane gives it (the mode 3 fork's controller passes every
-// preview gate it enables to every worker, and a v1.0.0 worker exits on
+// preview gate it enables to every worker, and an upstream v1.0.x worker exits on
 // NetworkWorkers). ReleaseOf decides it.
 type Release struct {
 	// Tag and ImageRepo name its images, <ImageRepo>/<image>:<Tag>.

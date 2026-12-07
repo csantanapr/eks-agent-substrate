@@ -27,7 +27,7 @@ func TestNitroComputeFlag(t *testing.T) {
 	} {
 		args := append([]string{"--plugin-action", "verify", "--plugins", "mode3-iso"}, tc.args...)
 		env := append([]string{"NITRO_COMPUTE="}, tc.env...)
-		err, out := runMainIn(t, "", env, cluster("", "v1.0.0"), args...)
+		err, out := runMainIn(t, "", env, cluster("", "v1.0.1"), args...)
 		if err == nil || !strings.Contains(out, tc.want) || strings.Contains(out, tc.not) {
 			t.Errorf("%v %v: %v, want %q and not %q:\n%s", tc.args, tc.env, err, tc.want, tc.not, out)
 		}

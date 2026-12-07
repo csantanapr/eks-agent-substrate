@@ -302,7 +302,7 @@ func TestRemoveDeletesTheLLMPolicy(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tree, "go.mod"), []byte("module x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.0", Tree: tree}}
+	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.1", Tree: tree}}
 	log := fakeExec(t, nil)
 	if err := remove(context.Background(), &strings.Builder{}, o); err != nil {
 		t.Fatal(err)

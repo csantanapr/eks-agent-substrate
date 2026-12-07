@@ -89,7 +89,7 @@ func argvRelease(t *testing.T, argv []string) plugin.Release {
 // Both ways: with mode3 or mode3-iso chosen (alone or together), every step
 // that installs or uses the release (the control plane, the demo, its check
 // and the plugins) carries the fork's release from the first of them, and the
-// control plane step says so; without them, each carries v1.0.0. The control plane removal is left out: it reads the
+// control plane step says so; without them, each carries v1.0.1. The control plane removal is left out: it reads the
 // release of the install it removes off the cluster's record (the reinstall
 // guard runs it on a found install, which the chosen plugins say nothing about).
 func TestEveryStepCarriesTheForkReleaseWithMode3(t *testing.T) {
@@ -208,7 +208,7 @@ func TestSetupAWSStepsPinPlanAndKeepCluster(t *testing.T) {
 // release-reading ones get --tag.
 func TestSelfSpecsCarryProfileAndTag(t *testing.T) {
 	b, s := testBuilder()
-	s.Profile, s.SubstrateTag = "", "v1.0.1"
+	s.Profile, s.SubstrateTag = "", "v1.0.0"
 	for name, spec := range allSpecs(b, s) {
 		if spec.Argv[0] != b.self {
 			continue
@@ -218,8 +218,8 @@ func TestSelfSpecsCarryProfileAndTag(t *testing.T) {
 			t.Errorf("%s: no empty --profile: %v", name, spec.Argv)
 		}
 		if name == "verify" || name == "demo" || name == "remove" {
-			if j := slices.Index(spec.Argv, "--tag"); j < 0 || spec.Argv[j+1] != "v1.0.1" {
-				t.Errorf("%s: no --tag v1.0.1: %v", name, spec.Argv)
+			if j := slices.Index(spec.Argv, "--tag"); j < 0 || spec.Argv[j+1] != "v1.0.0" {
+				t.Errorf("%s: no --tag v1.0.0: %v", name, spec.Argv)
 			}
 		}
 	}
@@ -450,7 +450,7 @@ func TestDryRunRecordOnlyCluster(t *testing.T) {
 // The commands the Complete screen prints paste from cwd as the argv run.
 func TestDisplayIsThePasteableCommand(t *testing.T) {
 	b, s := testBuilder()
-	if got, want := b.removeControlPlane(s).Display, "bin/substrate-eks --remove-control-plane --tag v1.0.0 --cluster demo --region us-west-2 --profile eks-sandbox"; got != want {
+	if got, want := b.removeControlPlane(s).Display, "bin/substrate-eks --remove-control-plane --tag v1.0.1 --cluster demo --region us-west-2 --profile eks-sandbox"; got != want {
 		t.Errorf("remove display\n got %s\nwant %s", got, want)
 	}
 	s.KeepCluster = true

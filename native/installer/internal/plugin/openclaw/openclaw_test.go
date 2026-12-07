@@ -32,7 +32,7 @@ const (
 
 func testImages() images {
 	return images{gateway: gatewayRepo + digest, actor: actorRepo + digest, dashboard: dashboardRepo + digest,
-		worker: "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.0" + digest}
+		worker: "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1" + digest}
 }
 
 // The defaults are the published images, each pinned by digest, all from
@@ -95,7 +95,7 @@ func TestRenderAll(t *testing.T) {
 		got  []byte
 		want []string
 	}{
-		"workerpool":     {m.workerPool, []string{"replicas: 3", "  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.0" + digest}},
+		"workerpool":     {m.workerPool, []string{"replicas: 3", "  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1" + digest}},
 		"gateway":        {m.gateway, []string{"image: " + gatewayRepo + digest, "storageClassName: " + StorageClass, m.configSHA, `value: "false"`, "type: ClusterIP"}},
 		"dashboard":      {m.dashboard, []string{"image: " + dashboardRepo + digest, "type: ClusterIP"}},
 		"actor template": {m.actorTemplate, []string{"image: " + actorRepo + digest, `value: "tok-0123456789abcdef"`}},
@@ -386,7 +386,7 @@ func fakeDeploy(t *testing.T, extra map[string]string) (string, []string, error)
 	pinImage = func(_ context.Context, tagged string) (string, error) { return tagged + digest, nil }
 	t.Cleanup(func() { pinImage = prevPin })
 	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc",
-		Release: plugin.Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate", Tree: tree}}
+		Release: plugin.Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate", Tree: tree}}
 	kc, ate := "kubectl --kubeconfig /kc ", efs.KubectlAtePath(o.Tag)+" "
 	answers := map[string]string{
 		kc + "-n ate-system get deployment ate-api-server":                              "deployment.apps/ate-api-server",
@@ -436,7 +436,7 @@ func TestHooksRefuseUnpinnedOverridesBeforeTheCluster(t *testing.T) {
 	t.Setenv("OPENCLAW_GATEWAY_IMAGE", gatewayRepo+":v1")
 	t.Setenv("OPENCLAW_ACTOR_IMAGE", actorRepo+":v1")
 	t.Setenv("OPENCLAW_DASHBOARD_IMAGE", dashboardRepo)
-	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate"}}
+	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate"}}
 	for name, hook := range map[string]func(context.Context, io.Writer, plugin.Options) error{"deploy": deploy, "verify": verify} {
 		log := recordExec(t)
 		err := hook(context.Background(), io.Discard, o)
@@ -496,7 +496,7 @@ func runOptions(t *testing.T) (plugin.Options, map[string]string) {
 	}
 	// The nodes openclaw (gvisor) and efs (system) run on.
 	return plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", SetupAWS: "/setup-aws", Pools: []string{"gvisor", "system"},
-			Release: plugin.Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate", Tree: tree}},
+			Release: plugin.Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate", Tree: tree}},
 		map[string]string{plugin.ActionDeploy: "kubectl --kubeconfig /kc -n kube-system get configmap substrate-eks-plugins",
 			plugin.ActionVerify: "go build -o "}
 }
@@ -589,7 +589,7 @@ func TestReviewsLookupRefusesABadPeerOrWorkers(t *testing.T) {
 // With nothing set (the pinned defaults), and with pinned overrides,
 // Deploy and Verify go on to the cluster, with those images.
 func TestHooksProceedWithPinnedImages(t *testing.T) {
-	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate"}}
+	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate"}}
 	for _, tc := range []struct {
 		name string
 		env  []string
@@ -628,7 +628,7 @@ func TestWorkerIsTheReleases(t *testing.T) {
 	t.Cleanup(func() { pinImage = prev })
 	pinImage = func(_ context.Context, tagged string) (string, error) { return tagged + digest, nil }
 	for _, rel := range []plugin.Release{
-		{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate"},
+		{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate"},
 		{Tag: "v1.0.0-mode3.9f36a0d", ImageRepo: "ghcr.io/csantanapr/substrate"},
 	} {
 		im, err := withWorker(context.Background(), plugin.Options{Release: rel}, testImages())

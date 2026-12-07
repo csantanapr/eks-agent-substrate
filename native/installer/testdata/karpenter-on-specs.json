@@ -31,7 +31,7 @@
   },
   "control plane": {
    "Label": "ate-setup deploy ate-system",
-   "Display": "go run ./cmd/ate-setup deploy ate-system  (substrate v1.0.0 + deploy/eks, gvisor,microvm, database rds)",
+   "Display": "go run ./cmd/ate-setup deploy ate-system  (substrate v1.0.1 + deploy/eks, gvisor,microvm, database rds)",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--deploy-control-plane",
@@ -42,7 +42,7 @@
     "--asset-bucket",
     "demo-assets-111122223333-us-west-2",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor,microvm",
     "--cluster",
@@ -57,9 +57,9 @@
    ],
    "SimLines": [
     "Writing kubeconfig ~/.cache/substrate-eks/kubeconfig/demo.us-west-2.yaml",
-    "Using cached substrate v1.0.0",
+    "Using cached substrate v1.0.1",
     "substrate-eks EKS overlay: added deploy/eks to manifests/ate-install/base/kustomization.yaml",
-    "substrate-eks EKS overlay: applied code patch ate-setup-s3-assets-v1.0.0.patch",
+    "substrate-eks EKS overlay: applied code patch ate-setup-s3-assets-v1.0.1.patch",
     "Applying cluster prerequisites: StorageClass substrate-eks-ebs (ebs.csi.aws.com, encrypted gp3, 3 volume tags)",
     "storageclass.storage.k8s.io/substrate-eks-ebs created",
     "[step]: deploy_ate_system",
@@ -131,13 +131,13 @@
   },
   "demo": {
    "Label": "counter demo",
-   "Display": "bin/substrate-eks --deploy-demo --verify --tag v1.0.0 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --deploy-demo --verify --tag v1.0.1 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--deploy-demo",
     "--verify",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor,microvm",
     "--cluster",
@@ -188,13 +188,13 @@
   },
   "plugins": {
    "Label": "plugins",
-   "Display": "bin/substrate-eks --plugin-action deploy --tag v1.0.0 --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --plugin-action deploy --tag v1.0.1 --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--plugin-action",
     "deploy",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--cluster",
     "demo",
     "--region",
@@ -261,12 +261,12 @@
   },
   "remove": {
    "Label": "ate-setup delete ate-system",
-   "Display": "bin/substrate-eks --remove-control-plane --tag v1.0.0 --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --remove-control-plane --tag v1.0.1 --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--remove-control-plane",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--cluster",
     "demo",
     "--region",
@@ -279,7 +279,7 @@
    ],
    "SimLines": [
     "Removing the recorded plugins before ate-system",
-    "Using cached substrate v1.0.0",
+    "Using cached substrate v1.0.1",
     "$ go run ./cmd/ate-setup delete ate-system --context demo",
     "namespace \"ate-system\" deleted",
     "Substrate control plane removed"
@@ -323,12 +323,12 @@
   },
   "verify": {
    "Label": "verify",
-   "Display": "bin/substrate-eks --verify --tag v1.0.0 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --verify --tag v1.0.1 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--verify",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor,microvm",
     "--cluster",
@@ -377,7 +377,7 @@
   },
   "control plane": {
    "Label": "ate-setup deploy ate-system",
-   "Display": "go run ./cmd/ate-setup deploy ate-system  (substrate v1.0.0 + deploy/eks, gvisor, database rds)",
+   "Display": "go run ./cmd/ate-setup deploy ate-system  (substrate v1.0.1 + deploy/eks, gvisor, database rds)",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--deploy-control-plane",
@@ -388,7 +388,7 @@
     "--asset-bucket",
     "demo-assets-111122223333-us-west-2",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor",
     "--cluster",
@@ -403,9 +403,9 @@
    ],
    "SimLines": [
     "Writing kubeconfig ~/.cache/substrate-eks/kubeconfig/demo.us-west-2.yaml",
-    "Using cached substrate v1.0.0",
+    "Using cached substrate v1.0.1",
     "substrate-eks EKS overlay: added deploy/eks to manifests/ate-install/base/kustomization.yaml",
-    "substrate-eks EKS overlay: applied code patch ate-setup-s3-assets-v1.0.0.patch",
+    "substrate-eks EKS overlay: applied code patch ate-setup-s3-assets-v1.0.1.patch",
     "Applying cluster prerequisites: StorageClass substrate-eks-ebs (ebs.csi.aws.com, encrypted gp3, 3 volume tags)",
     "storageclass.storage.k8s.io/substrate-eks-ebs created",
     "[step]: deploy_ate_system",
@@ -475,13 +475,13 @@
   },
   "demo": {
    "Label": "counter demo",
-   "Display": "bin/substrate-eks --deploy-demo --verify --tag v1.0.0 --sandbox-classes gvisor --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --deploy-demo --verify --tag v1.0.1 --sandbox-classes gvisor --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--deploy-demo",
     "--verify",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor",
     "--cluster",
@@ -527,13 +527,13 @@
   },
   "plugins": {
    "Label": "plugins",
-   "Display": "bin/substrate-eks --plugin-action deploy --tag v1.0.0 --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --plugin-action deploy --tag v1.0.1 --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--plugin-action",
     "deploy",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--cluster",
     "demo",
     "--region",
@@ -600,12 +600,12 @@
   },
   "remove": {
    "Label": "ate-setup delete ate-system",
-   "Display": "bin/substrate-eks --remove-control-plane --tag v1.0.0 --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --remove-control-plane --tag v1.0.1 --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--remove-control-plane",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--cluster",
     "demo",
     "--region",
@@ -618,7 +618,7 @@
    ],
    "SimLines": [
     "Removing the recorded plugins before ate-system",
-    "Using cached substrate v1.0.0",
+    "Using cached substrate v1.0.1",
     "$ go run ./cmd/ate-setup delete ate-system --context demo",
     "namespace \"ate-system\" deleted",
     "Substrate control plane removed"
@@ -662,12 +662,12 @@
   },
   "verify": {
    "Label": "verify",
-   "Display": "bin/substrate-eks --verify --tag v1.0.0 --sandbox-classes gvisor --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --verify --tag v1.0.1 --sandbox-classes gvisor --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--verify",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor",
     "--cluster",
@@ -716,7 +716,7 @@
   },
   "control plane": {
    "Label": "ate-setup deploy ate-system",
-   "Display": "go run ./cmd/ate-setup deploy ate-system  (substrate v1.0.0 + deploy/eks, gvisor,microvm, database bundled)",
+   "Display": "go run ./cmd/ate-setup deploy ate-system  (substrate v1.0.1 + deploy/eks, gvisor,microvm, database bundled)",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--deploy-control-plane",
@@ -727,7 +727,7 @@
     "--asset-bucket",
     "demo-assets-111122223333-us-west-2",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor,microvm",
     "--cluster",
@@ -742,9 +742,9 @@
    ],
    "SimLines": [
     "Writing kubeconfig ~/.cache/substrate-eks/kubeconfig/demo.us-west-2.yaml",
-    "Using cached substrate v1.0.0",
+    "Using cached substrate v1.0.1",
     "substrate-eks EKS overlay: added deploy/eks to manifests/ate-install/base/kustomization.yaml",
-    "substrate-eks EKS overlay: applied code patch ate-setup-s3-assets-v1.0.0.patch",
+    "substrate-eks EKS overlay: applied code patch ate-setup-s3-assets-v1.0.1.patch",
     "Applying cluster prerequisites: StorageClass substrate-eks-ebs (ebs.csi.aws.com, encrypted gp3, 3 volume tags)",
     "storageclass.storage.k8s.io/substrate-eks-ebs created",
     "[step]: deploy_ate_system",
@@ -817,13 +817,13 @@
   },
   "demo": {
    "Label": "counter demo",
-   "Display": "bin/substrate-eks --deploy-demo --verify --tag v1.0.0 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --deploy-demo --verify --tag v1.0.1 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--deploy-demo",
     "--verify",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor,microvm",
     "--cluster",
@@ -874,13 +874,13 @@
   },
   "plugins": {
    "Label": "plugins",
-   "Display": "bin/substrate-eks --plugin-action deploy --tag v1.0.0 --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --plugin-action deploy --tag v1.0.1 --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--plugin-action",
     "deploy",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--cluster",
     "demo",
     "--region",
@@ -947,12 +947,12 @@
   },
   "remove": {
    "Label": "ate-setup delete ate-system",
-   "Display": "bin/substrate-eks --remove-control-plane --tag v1.0.0 --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --remove-control-plane --tag v1.0.1 --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--remove-control-plane",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--cluster",
     "demo",
     "--region",
@@ -965,7 +965,7 @@
    ],
    "SimLines": [
     "Removing the recorded plugins before ate-system",
-    "Using cached substrate v1.0.0",
+    "Using cached substrate v1.0.1",
     "$ go run ./cmd/ate-setup delete ate-system --context demo",
     "namespace \"ate-system\" deleted",
     "Substrate control plane removed"
@@ -1009,12 +1009,12 @@
   },
   "verify": {
    "Label": "verify",
-   "Display": "bin/substrate-eks --verify --tag v1.0.0 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
+   "Display": "bin/substrate-eks --verify --tag v1.0.1 --sandbox-classes gvisor,microvm --cluster demo --region us-west-2 --profile eks-sandbox",
    "Argv": [
     "/w/native/bin/substrate-eks",
     "--verify",
     "--tag",
-    "v1.0.0",
+    "v1.0.1",
     "--sandbox-classes",
     "gvisor,microvm",
     "--cluster",

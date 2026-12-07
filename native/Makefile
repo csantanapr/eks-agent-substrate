@@ -9,7 +9,7 @@
 #   make verify         check the counter demo: suspend and resume on every sandbox class
 #   make teardown       remove what the installer created (KEEP_CLUSTER=true keeps the cluster)
 #   make test           vet, unit tests and gofmt of both Go modules
-#   make parity         deploy/eks renders what patches/substrate-v1.0.0-eks.patch does
+#   make parity         deploy/eks renders what patches/substrate-v1.0.1-eks.patch does
 #   make upstream-check SUBSTRATE_GKE=../../substrate-gke
 #                       verbatim files still match substrate-gke; list upstream
 #                       commits to carry over (see upstream.lock)
@@ -57,7 +57,7 @@ test:
 	for m in $(MODULES); do $(GO) -C $$m vet ./... && $(GO) -C $$m test ./... || exit 1; done
 	@test -z "$$(gofmt -l $(MODULES))" || { gofmt -l $(MODULES); echo "gofmt: files above need formatting"; exit 1; }
 
-# Clones agent-substrate/substrate at v1.0.0; PARITY_REPO=<local clone> saves the fetch.
+# Clones agent-substrate/substrate at v1.0.1; PARITY_REPO=<local clone> saves the fetch.
 parity:
 	SUBSTRATE_PARITY=1 $(GO) -C installer test -count=1 -run '^TestRenderParity$$' -v ./internal/eksoverlay/
 
