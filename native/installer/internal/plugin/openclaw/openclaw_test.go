@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -118,6 +119,27 @@ func TestRenderAll(t *testing.T) {
 	}
 	if _, err := whatsappFor("5555"); err == nil {
 		t.Error("accepted a peer that is not E.164")
+	}
+}
+
+// Every container that runs the gateway image, the init containers included,
+// gets the pinned digest, and no placeholder is left.
+func TestRenderedGatewayPinsEveryGatewayContainer(t *testing.T) {
+	wa, _ := whatsappFor("")
+	m, err := renderAll(testImages(), "tok-0123456789abcdef", "3", wa)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := string(m.gateway)
+	if strings.Contains(g, "REPLACE_WITH_") {
+		t.Error("a placeholder is left in the gateway")
+	}
+	for _, name := range []string{"fix-state-ownership", "config-and-plugin-init", "gateway"} {
+		// Comment lines may sit between the name and the image.
+		want := regexp.MustCompile(`- name: ` + name + `\n(\s+#.*\n)*\s+image: ` + regexp.QuoteMeta(gatewayRepo+digest) + `\n`)
+		if !want.MatchString(g) {
+			t.Errorf("container %s does not run the pinned gateway image", name)
+		}
 	}
 }
 

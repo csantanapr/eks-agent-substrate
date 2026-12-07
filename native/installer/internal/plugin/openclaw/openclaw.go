@@ -63,17 +63,17 @@ var llmPolicyYAML string
 // The demo's images, pinned by digest (actor snapshots require a pinned
 // image). They are public on GHCR, each one linux/amd64 manifest, built by
 // the images workflow of github.com/csantanapr/always-on-agent for its
-// release tag v1.0.0, Agent Substrate v1.0.1 (the gateway image carries
+// release tag v1.1.0, Agent Substrate v1.0.1 (the gateway image carries
 // kubectl-ate v1.0.1). The actor image is built with
 // ACTOR_CONFIG=build/actor/openclaw.eks.json. OPENCLAW_TAG names another
 // always-on-agent tag, whose images are resolved to digests at install time;
 // OPENCLAW_GATEWAY_IMAGE, OPENCLAW_ACTOR_IMAGE and OPENCLAW_DASHBOARD_IMAGE
 // replace one image whatever the tag, and must be pinned by digest too.
 const (
-	Tag            = "v1.0.0"
-	GatewayImage   = gatewayRepo + ":v1.0.0@sha256:3ac45e54c134ccab01a09a97383f2ce52504db8b3f267d3ba1d0cd71b5646d64"
-	ActorImage     = actorRepo + ":v1.0.0@sha256:93747a35fd115a3a906d512a2aecd614023641e9ee0a1ecb8e1c6aa9c269f3e4"
-	DashboardImage = dashboardRepo + ":v1.0.0@sha256:e64463161c894c520600bc6e53c7be1409a203cc28d511d2498384b8d57319ae"
+	Tag            = "v1.1.0"
+	GatewayImage   = gatewayRepo + ":v1.1.0@sha256:7b961a2718dd0c2d5946c7e70dc25b05f07834e9b078299197475b8fcdddfee2"
+	ActorImage     = actorRepo + ":v1.1.0@sha256:2bff78f9d011a0290927ef8e06ccac76fd561bf5f8c4d574bc5e88abfdb152c5"
+	DashboardImage = dashboardRepo + ":v1.1.0@sha256:940bb92b5fe170dcb3a376de5088951f9eb915555a1765bdbbc7abb316c7394c"
 
 	gatewayRepo   = "ghcr.io/csantanapr/always-on-agent/openclaw-gateway"
 	actorRepo     = "ghcr.io/csantanapr/always-on-agent/openclaw-actor"
@@ -81,11 +81,13 @@ const (
 )
 
 // The manifests of github.com/csantanapr/always-on-agent, manifests/eks at
-// its tag v1.0.0, the same files as at commit aae277df9a7d (which includes
-// gateway.auth.token "${OPENCLAW_GATEWAY_TOKEN}" in gateway-config.yaml),
-// unchanged but for their comments: the plugin
+// its tag v1.1.0 (gateway.auth.token "${OPENCLAW_GATEWAY_TOKEN}" is in
+// gateway-config.yaml), unchanged but for their comments: the plugin
 // renders their REPLACE_WITH_ placeholders itself, as the repository's
-// demo/eks/deploy-demo.sh does after its image build.
+// demo/eks/deploy-demo.sh does after its image build. v1.1.0 changed only
+// gateway.yaml, by adding the fix-state-ownership init container, which
+// does nothing on EFS (the access point already owns the directory) and is
+// kept so the embedded manifests match the tag.
 var (
 	//go:embed manifests/gateway.yaml
 	gatewayYAML string
