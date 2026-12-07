@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"os"
 	"reflect"
 	"regexp"
@@ -23,6 +24,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 	"sigs.k8s.io/kustomize/kyaml/yaml"
 
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/plugin"
@@ -60,21 +62,26 @@ var llmPolicyYAML string
 
 // The demo's images, pinned by digest (actor snapshots require a pinned
 // image). They are public on GHCR, each one linux/amd64 manifest, built by
-// the images workflow of github.com/csantanapr/always-on-agent at eks
-// 5bf95fa: cfca878 plus only that workflow. The embedded manifests' commit
-// adds only a manifests/ change to 5bf95fa, outside that workflow's paths, so
-// the images are from the same sources. The actor image is built with
-// ACTOR_CONFIG=build/actor/openclaw.eks.json. OPENCLAW_GATEWAY_IMAGE,
-// OPENCLAW_ACTOR_IMAGE and OPENCLAW_DASHBOARD_IMAGE replace them; a
-// replacement must be pinned by digest too.
+// the images workflow of github.com/csantanapr/always-on-agent for its
+// release tag v1.0.0, Agent Substrate v1.0.1 (the gateway image carries
+// kubectl-ate v1.0.1). The actor image is built with
+// ACTOR_CONFIG=build/actor/openclaw.eks.json. OPENCLAW_TAG names another
+// always-on-agent tag, whose images are resolved to digests at install time;
+// OPENCLAW_GATEWAY_IMAGE, OPENCLAW_ACTOR_IMAGE and OPENCLAW_DASHBOARD_IMAGE
+// replace one image whatever the tag, and must be pinned by digest too.
 const (
-	GatewayImage   = "ghcr.io/csantanapr/always-on-agent/openclaw-gateway:eks-5bf95fa9017b@sha256:874ed6d8430641df22da07ea9a4e06a5d7b5fc8c34039416fec5f9b3c134326b"
-	ActorImage     = "ghcr.io/csantanapr/always-on-agent/openclaw-actor:eks-5bf95fa9017b@sha256:ac65215a9f5979d8828306251bea28c51de88c310d1875ae6d2315509f55eaa5"
-	DashboardImage = "ghcr.io/csantanapr/always-on-agent/openclaw-dashboard:eks-5bf95fa9017b@sha256:c1cbcf76ecb3ea6c66863eddaa74a61a83d6e2e557fd907f34ec833c2d647064"
+	Tag            = "v1.0.0"
+	GatewayImage   = gatewayRepo + ":v1.0.0@sha256:3ac45e54c134ccab01a09a97383f2ce52504db8b3f267d3ba1d0cd71b5646d64"
+	ActorImage     = actorRepo + ":v1.0.0@sha256:93747a35fd115a3a906d512a2aecd614023641e9ee0a1ecb8e1c6aa9c269f3e4"
+	DashboardImage = dashboardRepo + ":v1.0.0@sha256:e64463161c894c520600bc6e53c7be1409a203cc28d511d2498384b8d57319ae"
+
+	gatewayRepo   = "ghcr.io/csantanapr/always-on-agent/openclaw-gateway"
+	actorRepo     = "ghcr.io/csantanapr/always-on-agent/openclaw-actor"
+	dashboardRepo = "ghcr.io/csantanapr/always-on-agent/openclaw-dashboard"
 )
 
 // The manifests of github.com/csantanapr/always-on-agent, manifests/eks at
-// commit 5537fee5ce0ae6503a25b0276ecbd464a6ad5eb8 (5bf95fa plus
+// its tag v1.0.0, the same files as at commit aae277df9a7d (which includes
 // gateway.auth.token "${OPENCLAW_GATEWAY_TOKEN}" in gateway-config.yaml),
 // unchanged but for their comments: the plugin
 // renders their REPLACE_WITH_ placeholders itself, as the repository's
@@ -167,30 +174,65 @@ func sameImage(a, b string) bool {
 type images struct{ gateway, actor, dashboard, worker string }
 
 // pinnedImages are the gateway, actor and dashboard refs: the pinned
-// defaults, or the OPENCLAW_*_IMAGE overrides as lookup reads them, or one
-// error naming every override that is not pinned by digest. The plugin's
-// Check (check) runs it before any AWS or kubectl call
-// (plugin.CheckSettings); Deploy and Verify call it again on the
-// environment before they touch the cluster.
-func pinnedImages(lookup func(string) (string, bool)) (images, error) {
+// defaults, or with OPENCLAW_TAG another always-on-agent tag's images
+// resolved to digests, or the OPENCLAW_*_IMAGE overrides as lookup reads
+// them, which win over both. It returns one error naming every variable that
+// is refused, and prints no value. The plugin's Check (check) runs it before
+// any AWS or kubectl call (plugin.CheckSettings); Deploy and Verify call it
+// again on the environment before they touch the cluster.
+func pinnedImages(ctx context.Context, lookup func(string) (string, bool)) (images, error) {
 	var im images
-	var missing []string
+	var missing, refused []string
+	tag, _ := lookup("OPENCLAW_TAG")
 	for _, x := range []struct {
-		ref      *string
-		env, def string
-	}{{&im.gateway, "OPENCLAW_GATEWAY_IMAGE", GatewayImage}, {&im.actor, "OPENCLAW_ACTOR_IMAGE", ActorImage},
-		{&im.dashboard, "OPENCLAW_DASHBOARD_IMAGE", DashboardImage}} {
-		ref, err := image(lookup, x.env, x.def)
+		ref            *string
+		env, def, repo string
+	}{{&im.gateway, "OPENCLAW_GATEWAY_IMAGE", GatewayImage, gatewayRepo}, {&im.actor, "OPENCLAW_ACTOR_IMAGE", ActorImage, actorRepo},
+		{&im.dashboard, "OPENCLAW_DASHBOARD_IMAGE", DashboardImage, dashboardRepo}} {
+		def := x.def
+		if v, _ := lookup(x.env); v == "" && tag != "" && tag != Tag {
+			var err error
+			if def, err = tagImage(ctx, x.repo, tag); err != nil {
+				refused = append(refused, err.Error())
+				continue
+			}
+		}
+		ref, err := image(lookup, x.env, def)
 		if err != nil {
 			missing = append(missing, x.env)
 		}
 		*x.ref = ref
 	}
 	if len(missing) > 0 {
-		return im, fmt.Errorf("the OpenClaw images are not pinned by digest: set %s to <image>@sha256:<digest>, "+
-			"or leave it empty for the pinned default", strings.Join(missing, ", "))
+		refused = append(refused, fmt.Sprintf("the OpenClaw images are not pinned by digest: set %s to <image>@sha256:<digest>, "+
+			"or leave it empty for the pinned default", strings.Join(missing, ", ")))
+	}
+	if len(refused) > 0 {
+		return im, errors.New(strings.Join(refused, "; "))
 	}
 	return im, nil
+}
+
+// tagImage is repo's image for always-on-agent tag tag, pinned to the digest
+// the registry answers now, so actor snapshots stay pinned. A tag that is
+// malformed or that the registry does not have is refused, naming
+// OPENCLAW_TAG and the image but not the tag.
+func tagImage(ctx context.Context, repo, tag string) (string, error) {
+	img := repo[strings.LastIndex(repo, "/")+1:]
+	if _, err := name.NewTag(repo+":"+tag, name.StrictValidation); err != nil {
+		return "", errors.New("OPENCLAW_TAG is not a valid image tag")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	ref, err := pinImage(ctx, repo+":"+tag)
+	if err != nil {
+		var te *transport.Error
+		if errors.As(err, &te) && te.StatusCode == http.StatusNotFound {
+			return "", fmt.Errorf("OPENCLAW_TAG names no published %s image: use a tag of github.com/csantanapr/always-on-agent", img)
+		}
+		return "", fmt.Errorf("OPENCLAW_TAG: could not resolve the %s image to a digest (registry unreachable or refused)", img)
+	}
+	return ref, nil
 }
 
 // withWorker adds the ateworker-gvisor of the release the cluster runs
@@ -206,7 +248,7 @@ func withWorker(ctx context.Context, o plugin.Options, im images) (images, error
 // workerReplicas). It names every refused variable and prints no value.
 func check(lookup func(string) (string, bool)) error {
 	var refused []string
-	if _, err := pinnedImages(lookup); err != nil {
+	if _, err := pinnedImages(context.Background(), lookup); err != nil {
 		refused = append(refused, err.Error())
 	}
 	peer, _ := lookup("WHATSAPP_PEER")
@@ -389,7 +431,7 @@ func prerequisites(ctx context.Context, w io.Writer, o plugin.Options) error {
 }
 
 func deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
-	im, err := pinnedImages(os.LookupEnv)
+	im, err := pinnedImages(ctx, os.LookupEnv)
 	if err != nil {
 		return err
 	}
@@ -910,7 +952,7 @@ func samePolicy(live string) error {
 // port-forward, and the gateway reaches the demo actor through
 // atenet-router. It sends no model turn, so it needs no LLM gateway.
 func verify(ctx context.Context, w io.Writer, o plugin.Options) error {
-	im, err := pinnedImages(os.LookupEnv)
+	im, err := pinnedImages(ctx, os.LookupEnv)
 	if err != nil {
 		return err
 	}

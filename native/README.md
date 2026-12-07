@@ -193,7 +193,7 @@ both. A setting a step reads itself reaches that step from the files too,
 and no other step: the wizard passes the `DB_*` six to `setup-aws create
 rds`, whose command on the Review screen shows them. The installer's
 `--plugin-action` and `--remove-control-plane` read `BEDROCK_INFERENCE_PROFILE`,
-`EFS_ADDON_VERSION`, the `OPENCLAW_*` images and workers and `WHATSAPP_PEER`
+`EFS_ADDON_VERSION`, the `OPENCLAW_*` tag, images and workers and `WHATSAPP_PEER`
 from the files themselves (an exported value wins), so no command, screen or
 log line carries them (`WHATSAPP_PEER` is a phone number). From an extracted
 release it reads the archive's `config.env` and writes `config.local.env`
@@ -345,7 +345,7 @@ record without the two keys (an older installer's) reads as before.
 | `s3files` | `efs`, the counter demo | an S3 Files access point per actor, synced to a private, versioned S3 bucket, and `counter-s3files` |
 | `credprovider-aws` | | egress credential injection from AWS Secrets Manager |
 | `db-rotation` | the RDS database | Secrets Manager rotation of the two RDS logins, synced by External Secrets, with the ESO Reloader rolling ate-api-server |
-| `openclaw` | `efs` | an always-on OpenClaw gateway; each conversation's agent is an actor. Its public images are pinned by digest; `OPENCLAW_GATEWAY_IMAGE`, `OPENCLAW_ACTOR_IMAGE` and `OPENCLAW_DASHBOARD_IMAGE` replace them, pinned by digest too. The gateway UI asks for the gateway token, key `gateway-token` of Secret `openclaw/openclaw-secrets`; the deploy prints the command that reads it. With `llm-gateway` installed, it adds NetworkPolicy `llm-gateway/llm-gateway-from-openclaw`, which admits the gateway's pods (no other openclaw pod) to the LLM gateway, so the gateway's own agent (the gateway UI's chat) gets a model; deploy openclaw again after adding llm-gateway |
+| `openclaw` | `efs` | an always-on OpenClaw gateway; each conversation's agent is an actor. Its public images are those of [always-on-agent](https://github.com/csantanapr/always-on-agent) release `v1.0.0`, pinned by digest. `OPENCLAW_TAG` names another release tag: its images are resolved to digests at install time, a tag that does not exist stops the run in Check, and the tag must use the same `manifests/eks` as `v1.0.0`, since the plugin deploys its own copy of them. `OPENCLAW_GATEWAY_IMAGE`, `OPENCLAW_ACTOR_IMAGE` and `OPENCLAW_DASHBOARD_IMAGE` replace one image whatever the tag, pinned by digest too. The gateway UI asks for the gateway token, key `gateway-token` of Secret `openclaw/openclaw-secrets`; the deploy prints the command that reads it. With `llm-gateway` installed, it adds NetworkPolicy `llm-gateway/llm-gateway-from-openclaw`, which admits the gateway's pods (no other openclaw pod) to the LLM gateway, so the gateway's own agent (the gateway UI's chat) gets a model; deploy openclaw again after adding llm-gateway |
 | `mode3` | the `microvm` node group (a new cluster gets it) | worker Pods as Kata microVMs with gVisor actors inside, from the mode 3 build of Substrate |
 | `mode3-iso` | EKS Auto Mode, or `NITRO_COMPUTE=node-group` and the `nitro` node group | the `nitro` sandbox class (not on the Plugins screen): worker Pods as EKS Auto Mode isolated sandboxes, no node group; or Nitro sandboxes on the `nitro` node group |
 

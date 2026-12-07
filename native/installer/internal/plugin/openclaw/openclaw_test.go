@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 	"sigs.k8s.io/kustomize/kyaml/yaml"
 
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/plugin"
@@ -23,24 +25,17 @@ import (
 
 const digest = "@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-// Overrides in the tests: the published repositories with another digest.
-const (
-	gatewayRepo   = "ghcr.io/csantanapr/always-on-agent/openclaw-gateway"
-	actorRepo     = "ghcr.io/csantanapr/always-on-agent/openclaw-actor"
-	dashboardRepo = "ghcr.io/csantanapr/always-on-agent/openclaw-dashboard"
-)
-
 func testImages() images {
 	return images{gateway: gatewayRepo + digest, actor: actorRepo + digest, dashboard: dashboardRepo + digest,
 		worker: "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1" + digest}
 }
 
 // The defaults are the published images, each pinned by digest, all from
-// one build (the eks-5bf95fa9017b tag).
+// one build (the always-on-agent release tag Tag).
 func TestDefaultImagesArePinned(t *testing.T) {
 	for repo, ref := range map[string]string{gatewayRepo: GatewayImage, actorRepo: ActorImage, dashboardRepo: DashboardImage} {
-		if !digestRef.MatchString(ref) || !strings.HasPrefix(ref, repo+":eks-5bf95fa9017b@sha256:") {
-			t.Errorf("default %s is not %s:eks-5bf95fa9017b pinned by digest", ref, repo)
+		if !digestRef.MatchString(ref) || !strings.HasPrefix(ref, repo+":"+Tag+"@sha256:") {
+			t.Errorf("default %s is not %s:%s pinned by digest", ref, repo, Tag)
 		}
 	}
 }
@@ -224,7 +219,7 @@ func TestKeepTemplate(t *testing.T) {
 	}
 	// The same image spelled with and without a tag keeps the template, its
 	// golden snapshot and its actors (review of 86ba13f, finding 4).
-	if keep, why := keepTemplate(tmpl(img, "tok", ""), actorRepo+":eks-5bf95fa9017b"+digest, "tok"); !keep {
+	if keep, why := keepTemplate(tmpl(img, "tok", ""), actorRepo+":eks-aae277df9a7d"+digest, "tok"); !keep {
 		t.Errorf("the same digest, tagged: %s", why)
 	}
 	for why, t2 := range map[string][]byte{
@@ -266,7 +261,7 @@ func TestVerifyComparesImagesByDigest(t *testing.T) {
 	for _, c := range []struct {
 		running string
 		pass    bool
-	}{{gatewayRepo + ":eks-5bf95fa9017b" + digest, true}, {gatewayRepo + "@sha256:" + strings.Repeat("f", 64), false}} {
+	}{{gatewayRepo + ":eks-aae277df9a7d" + digest, true}, {gatewayRepo + "@sha256:" + strings.Repeat("f", 64), false}} {
 		t.Setenv("OPENCLAW_GATEWAY_IMAGE", gatewayRepo+digest)
 		t.Setenv("OPENCLAW_DASHBOARD_IMAGE", dashboardRepo+digest)
 		t.Setenv("OPENCLAW_ACTOR_IMAGE", "")
@@ -375,7 +370,7 @@ const deployTok = "tok-0123456789abcdef"
 func fakeDeploy(t *testing.T, extra map[string]string) (string, []string, error) {
 	t.Helper()
 	const tok = deployTok
-	for _, k := range append(slices.Clone(imageVars), "WHATSAPP_PEER", "OPENCLAW_WORKERS") {
+	for _, k := range append(slices.Clone(imageVars), "OPENCLAW_TAG", "WHATSAPP_PEER", "OPENCLAW_WORKERS") {
 		t.Setenv(k, "")
 	}
 	tree := t.TempDir()
@@ -450,7 +445,7 @@ func TestHooksRefuseUnpinnedOverridesBeforeTheCluster(t *testing.T) {
 	// One bad override is named alone; the other two take their defaults.
 	t.Setenv("OPENCLAW_GATEWAY_IMAGE", "")
 	t.Setenv("OPENCLAW_DASHBOARD_IMAGE", "")
-	if _, err := pinnedImages(os.LookupEnv); err == nil || !strings.Contains(err.Error(), "set OPENCLAW_ACTOR_IMAGE to") {
+	if _, err := pinnedImages(context.Background(), os.LookupEnv); err == nil || !strings.Contains(err.Error(), "set OPENCLAW_ACTOR_IMAGE to") {
 		t.Errorf("one unpinned: %v", err)
 	}
 }
@@ -501,7 +496,7 @@ func runOptions(t *testing.T) (plugin.Options, map[string]string) {
 			plugin.ActionVerify: "go build -o "}
 }
 
-var settingVars = append(slices.Clone(imageVars), "WHATSAPP_PEER", "OPENCLAW_WORKERS")
+var settingVars = append(slices.Clone(imageVars), "OPENCLAW_TAG", "WHATSAPP_PEER", "OPENCLAW_WORKERS")
 
 // The settings openclaw's Check covers besides the images: each malformed
 // value with the variable it names, and values that are fine. Each bad
@@ -601,7 +596,7 @@ func TestHooksProceedWithPinnedImages(t *testing.T) {
 		for i, e := range imageVars {
 			t.Setenv(e, tc.env[i])
 		}
-		im, err := pinnedImages(os.LookupEnv)
+		im, err := pinnedImages(context.Background(), os.LookupEnv)
 		if err != nil || im.gateway != tc.want.gateway || im.actor != tc.want.actor || im.dashboard != tc.want.dashboard {
 			t.Errorf("%s: %+v, %v", tc.name, im, err)
 		}
@@ -634,6 +629,87 @@ func TestWorkerIsTheReleases(t *testing.T) {
 		im, err := withWorker(context.Background(), plugin.Options{Release: rel}, testImages())
 		if want := rel.ImageRepo + "/ateworker-gvisor:" + rel.Tag + digest; err != nil || im.worker != want {
 			t.Errorf("%s: worker %q, %v; want %q", rel.Tag, im.worker, err, want)
+		}
+	}
+}
+
+// fakeRegistry replaces pinImage with a registry that has the tags in has
+// (any other answers 404) and records every ref it is asked for.
+func fakeRegistry(t *testing.T, has ...string) *[]string {
+	t.Helper()
+	var asked []string
+	prev := pinImage
+	t.Cleanup(func() { pinImage = prev })
+	pinImage = func(_ context.Context, tagged string) (string, error) {
+		asked = append(asked, tagged)
+		if slices.Contains(has, tagged[strings.LastIndex(tagged, ":")+1:]) {
+			return tagged + digest, nil
+		}
+		return "", fmt.Errorf("resolve %s: %w", tagged, &transport.Error{StatusCode: http.StatusNotFound})
+	}
+	return &asked
+}
+
+// OPENCLAW_TAG: empty or the default tag is the pinned constants with no
+// registry call; another tag is each image at that tag resolved to a
+// digest; an OPENCLAW_*_IMAGE override still wins; a tag the registry does
+// not have, or a malformed one, is refused naming OPENCLAW_TAG without
+// its value.
+func TestOpenClawTag(t *testing.T) {
+	for _, k := range settingVars {
+		t.Setenv(k, "")
+	}
+	asked := fakeRegistry(t, "eks-aae277df9a7d")
+	defaults := images{gateway: GatewayImage, actor: ActorImage, dashboard: DashboardImage}
+	for _, tag := range []string{"", Tag} {
+		t.Setenv("OPENCLAW_TAG", tag)
+		if im, err := pinnedImages(context.Background(), os.LookupEnv); err != nil || im != defaults || len(*asked) != 0 {
+			t.Errorf("OPENCLAW_TAG=%q: %+v, %v, asked %q", tag, im, err, *asked)
+		}
+	}
+	t.Setenv("OPENCLAW_TAG", "eks-aae277df9a7d")
+	want := images{gateway: gatewayRepo + ":eks-aae277df9a7d" + digest, actor: actorRepo + ":eks-aae277df9a7d" + digest,
+		dashboard: dashboardRepo + ":eks-aae277df9a7d" + digest}
+	if im, err := pinnedImages(context.Background(), os.LookupEnv); err != nil || im != want || len(*asked) != 3 {
+		t.Errorf("another tag: %+v, %v, asked %q", im, err, *asked)
+	}
+	*asked = nil
+	t.Setenv("OPENCLAW_GATEWAY_IMAGE", gatewayRepo+":mine"+digest)
+	want.gateway = gatewayRepo + ":mine" + digest
+	if im, err := pinnedImages(context.Background(), os.LookupEnv); err != nil || im != want || slices.Contains(*asked, gatewayRepo+":eks-aae277df9a7d") {
+		t.Errorf("an override with a tag: %+v, %v, asked %q", im, err, *asked)
+	}
+	t.Setenv("OPENCLAW_GATEWAY_IMAGE", "")
+	for _, bad := range []struct{ tag, says string }{{"v9.8.7-missing", "names no published"}, {"no/such:tag", "not a valid image tag"}} {
+		*asked = nil
+		t.Setenv("OPENCLAW_TAG", bad.tag)
+		_, err := pinnedImages(context.Background(), os.LookupEnv)
+		if err == nil || !strings.Contains(err.Error(), "OPENCLAW_TAG") || !strings.Contains(err.Error(), bad.says) || strings.Contains(err.Error(), bad.tag) {
+			t.Errorf("OPENCLAW_TAG=%s: want a refusal saying %q without the tag, got %v", bad.tag, bad.says, err)
+		}
+		if bad.says == "not a valid image tag" && len(*asked) != 0 {
+			t.Errorf("a malformed tag reached the registry: %q", *asked)
+		}
+	}
+}
+
+// A tag that does not exist stops Deploy and Verify in Check, before any
+// AWS or kubectl call; one that exists goes on to the cluster.
+func TestRunRefusesAMissingTagBeforeAnyChild(t *testing.T) {
+	o, first := runOptions(t)
+	fakeRegistry(t, "eks-aae277df9a7d")
+	for _, action := range []string{plugin.ActionDeploy, plugin.ActionVerify} {
+		t.Setenv("OPENCLAW_TAG", "v9.8.7-missing")
+		log := recordExec(t)
+		err := plugin.Run(context.Background(), io.Discard, action, []string{ID}, o)
+		if err == nil || !strings.Contains(err.Error(), "OPENCLAW_TAG") || len(*log) > 0 {
+			t.Errorf("%s with a missing tag: %v, started %q", action, err, *log)
+		}
+		t.Setenv("OPENCLAW_TAG", "eks-aae277df9a7d")
+		log = recordExec(t)
+		_ = plugin.Run(context.Background(), io.Discard, action, []string{ID}, o)
+		if len(*log) == 0 || !strings.HasPrefix((*log)[0], first[action]) {
+			t.Errorf("%s with a published tag: first child %q, want %s", action, *log, first[action])
 		}
 	}
 }
