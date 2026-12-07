@@ -239,7 +239,7 @@ func (c Config) Lookup(key string) (string, bool) {
 //     `setup-aws create rds`, which reads no config file, and its shown
 //     command carries them;
 //   - PluginKeys, the LLM gateway's Bedrock profile, the EFS add-on version,
-//     and OpenClaw's images, workers and WhatsApp peer: the installer's
+//     and OpenClaw's tag, images, workers and WhatsApp peer: the installer's
 //     subcommands that run plugins read them from the files themselves, at
 //     start, and set them in their own environment (so the `setup-aws
 //     plugin <id>` they run inherits them). The wizard passes none, so no
@@ -250,7 +250,7 @@ var (
 	}
 	PluginKeys = []string{
 		"BEDROCK_INFERENCE_PROFILE", "EFS_ADDON_VERSION",
-		"OPENCLAW_GATEWAY_IMAGE", "OPENCLAW_ACTOR_IMAGE", "OPENCLAW_DASHBOARD_IMAGE", "OPENCLAW_WORKERS", "WHATSAPP_PEER",
+		"OPENCLAW_TAG", "OPENCLAW_GATEWAY_IMAGE", "OPENCLAW_ACTOR_IMAGE", "OPENCLAW_DASHBOARD_IMAGE", "OPENCLAW_WORKERS", "WHATSAPP_PEER",
 	}
 	StepKeys = append(slices.Clone(RDSKeys), PluginKeys...)
 )

@@ -60,8 +60,9 @@ from `native/`, in the background with a log file, and read the tail. Set
   deploys keep it.
 - Plugins: `llm-gateway` (default), `efs`, `s3files` (needs `efs`),
   `credprovider-aws`, `db-rotation` (needs RDS), `openclaw` (needs `efs`;
-  its public images are pinned by digest, and `OPENCLAW_*_IMAGE` replace
-  them, pinned too), `mode3`, `mode3-iso` (needs Auto Mode, or
+  its public images are always-on-agent `v1.0.0`'s, pinned by digest;
+  `OPENCLAW_TAG` picks another release tag, resolved to digests at install
+  time, and `OPENCLAW_*_IMAGE` replace one image, pinned too), `mode3`, `mode3-iso` (needs Auto Mode, or
   `NITRO_COMPUTE=node-group` with the `nitro` node group of a Nitro Sandbox
   AMI; pass `--nitro-compute node-group` to the installer steps then).
   `efs` and `s3files` build on the counter demo: deploy the demo first.
