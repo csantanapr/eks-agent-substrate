@@ -61,20 +61,19 @@ var llmPolicyYAML string
 // The demo's images, pinned by digest (actor snapshots require a pinned
 // image). They are public on GHCR, each one linux/amd64 manifest, built by
 // the images workflow of github.com/csantanapr/always-on-agent at eks
-// 5bf95fa: cfca878 plus only that workflow. The embedded manifests' commit
-// adds only a manifests/ change to 5bf95fa, outside that workflow's paths, so
-// the images are from the same sources. The actor image is built with
+// aae277d, Agent Substrate v1.0.1 (the gateway image carries kubectl-ate
+// v1.0.1). The actor image is built with
 // ACTOR_CONFIG=build/actor/openclaw.eks.json. OPENCLAW_GATEWAY_IMAGE,
 // OPENCLAW_ACTOR_IMAGE and OPENCLAW_DASHBOARD_IMAGE replace them; a
 // replacement must be pinned by digest too.
 const (
-	GatewayImage   = "ghcr.io/csantanapr/always-on-agent/openclaw-gateway:eks-5bf95fa9017b@sha256:874ed6d8430641df22da07ea9a4e06a5d7b5fc8c34039416fec5f9b3c134326b"
-	ActorImage     = "ghcr.io/csantanapr/always-on-agent/openclaw-actor:eks-5bf95fa9017b@sha256:ac65215a9f5979d8828306251bea28c51de88c310d1875ae6d2315509f55eaa5"
-	DashboardImage = "ghcr.io/csantanapr/always-on-agent/openclaw-dashboard:eks-5bf95fa9017b@sha256:c1cbcf76ecb3ea6c66863eddaa74a61a83d6e2e557fd907f34ec833c2d647064"
+	GatewayImage   = "ghcr.io/csantanapr/always-on-agent/openclaw-gateway:eks-aae277df9a7d@sha256:87f2013fa9c1335db53e17688f35d84509f3a1cc5b103fc6dc45748b20902136"
+	ActorImage     = "ghcr.io/csantanapr/always-on-agent/openclaw-actor:eks-aae277df9a7d@sha256:66ba0edf95cb5df6cb599257eaa3c41af7620ae8983a3db3f172955a98ded998"
+	DashboardImage = "ghcr.io/csantanapr/always-on-agent/openclaw-dashboard:eks-aae277df9a7d@sha256:1ef86f5ec6f0fa759e8a1a842ec04d337253d9e9e4561406521ac2c55b9f71c7"
 )
 
 // The manifests of github.com/csantanapr/always-on-agent, manifests/eks at
-// commit 5537fee5ce0ae6503a25b0276ecbd464a6ad5eb8 (5bf95fa plus
+// commit aae277df9a7d (the same commit as the images, which includes
 // gateway.auth.token "${OPENCLAW_GATEWAY_TOKEN}" in gateway-config.yaml),
 // unchanged but for their comments: the plugin
 // renders their REPLACE_WITH_ placeholders itself, as the repository's

@@ -36,11 +36,11 @@ func testImages() images {
 }
 
 // The defaults are the published images, each pinned by digest, all from
-// one build (the eks-5bf95fa9017b tag).
+// one build (the eks-aae277df9a7d tag).
 func TestDefaultImagesArePinned(t *testing.T) {
 	for repo, ref := range map[string]string{gatewayRepo: GatewayImage, actorRepo: ActorImage, dashboardRepo: DashboardImage} {
-		if !digestRef.MatchString(ref) || !strings.HasPrefix(ref, repo+":eks-5bf95fa9017b@sha256:") {
-			t.Errorf("default %s is not %s:eks-5bf95fa9017b pinned by digest", ref, repo)
+		if !digestRef.MatchString(ref) || !strings.HasPrefix(ref, repo+":eks-aae277df9a7d@sha256:") {
+			t.Errorf("default %s is not %s:eks-aae277df9a7d pinned by digest", ref, repo)
 		}
 	}
 }
@@ -224,7 +224,7 @@ func TestKeepTemplate(t *testing.T) {
 	}
 	// The same image spelled with and without a tag keeps the template, its
 	// golden snapshot and its actors (review of 86ba13f, finding 4).
-	if keep, why := keepTemplate(tmpl(img, "tok", ""), actorRepo+":eks-5bf95fa9017b"+digest, "tok"); !keep {
+	if keep, why := keepTemplate(tmpl(img, "tok", ""), actorRepo+":eks-aae277df9a7d"+digest, "tok"); !keep {
 		t.Errorf("the same digest, tagged: %s", why)
 	}
 	for why, t2 := range map[string][]byte{
@@ -266,7 +266,7 @@ func TestVerifyComparesImagesByDigest(t *testing.T) {
 	for _, c := range []struct {
 		running string
 		pass    bool
-	}{{gatewayRepo + ":eks-5bf95fa9017b" + digest, true}, {gatewayRepo + "@sha256:" + strings.Repeat("f", 64), false}} {
+	}{{gatewayRepo + ":eks-aae277df9a7d" + digest, true}, {gatewayRepo + "@sha256:" + strings.Repeat("f", 64), false}} {
 		t.Setenv("OPENCLAW_GATEWAY_IMAGE", gatewayRepo+digest)
 		t.Setenv("OPENCLAW_DASHBOARD_IMAGE", dashboardRepo+digest)
 		t.Setenv("OPENCLAW_ACTOR_IMAGE", "")

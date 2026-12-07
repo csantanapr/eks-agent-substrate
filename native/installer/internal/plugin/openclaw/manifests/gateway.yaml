@@ -161,7 +161,7 @@ spec:
               mountPath: /home/node/state/.openclaw/cache
       containers:
         - name: gateway
-          # OpenClaw + compiled substrate plugin + kubectl-ate v1.0.0
+          # OpenClaw + compiled substrate plugin + kubectl-ate v1.0.1
           # (build/gateway.Dockerfile).
           image: REPLACE_WITH_GATEWAY_IMAGE@REPLACE_WITH_GATEWAY_DIGEST
           command:
