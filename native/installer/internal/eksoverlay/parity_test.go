@@ -28,7 +28,7 @@ import (
 // only with SUBSTRATE_PARITY=1 (make parity, and CI).
 
 const (
-	parityTag    = "v1.0.0"
+	parityTag    = "v1.0.1"
 	parityRegion = "us-west-2"
 	// refPatch is the reference patch, from this package's directory.
 	refPatch     = "../../../../patches/substrate-" + parityTag + "-eks.patch"

@@ -25,7 +25,7 @@ import (
 )
 
 func opts() Options {
-	return Options{Cluster: "demo", Region: "us-west-2", Profile: "p", Tag: "v1.0.0",
+	return Options{Cluster: "demo", Region: "us-west-2", Profile: "p", Tag: "v1.0.1",
 		ImageRepo: "ghcr.io/agent-substrate/substrate", SnapBucket: "demo-snap-111122223333-us-west-2",
 		AssetBucket: "demo-assets-111122223333-us-west-2", SandboxClasses: "gvisor,microvm"}
 }
@@ -44,7 +44,7 @@ func TestAteSetupArgsForEKS(t *testing.T) {
 	o.caFile = "/tmp/x/rds-ca.pem"
 	a := AteSetupArgs(o, "demo")
 	for name, want := range map[string]string{
-		"--context": "demo", "--image-tag": "v1.0.0", "--storage-bucket-name": "demo-snap-111122223333-us-west-2",
+		"--context": "demo", "--image-tag": "v1.0.1", "--storage-bucket-name": "demo-snap-111122223333-us-west-2",
 		"--snapshot-location": "s3://demo-snap-111122223333-us-west-2/", "--sandbox-classes": "gvisor,microvm",
 		"--credential-provider":            `{"name":"k8s.io"}`,
 		"--ingress-allowed-spiffe-ids":     "spiffe://cluster.local/ns/ate-system/sa/atenet-client",

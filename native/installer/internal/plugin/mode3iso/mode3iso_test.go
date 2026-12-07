@@ -368,7 +368,7 @@ func TestRegistered(t *testing.T) {
 		t.Fatalf("Resolve(%s) = %v, %v", ID, ps, err)
 	}
 	fork := plugin.Release{Tag: mode3.Tag, ImageRepo: mode3.ImageRepo, Repo: mode3.Repo, Ref: mode3.Commit}
-	if r, err := plugin.ReleaseOf(ps, "v1.0.0", "ghcr.io/agent-substrate/substrate"); err != nil || r != fork {
+	if r, err := plugin.ReleaseOf(ps, "v1.0.1", "ghcr.io/agent-substrate/substrate"); err != nil || r != fork {
 		t.Errorf("release of %s alone = %+v, %v; want the fork %+v", ID, r, err, fork)
 	}
 	// With mode3 too: one release, both plugins.
@@ -376,7 +376,7 @@ func TestRegistered(t *testing.T) {
 	if err != nil || len(both) != 2 {
 		t.Fatalf("Resolve both = %v, %v", both, err)
 	}
-	if r, err := plugin.ReleaseOf(both, "v1.0.0", "ghcr.io/agent-substrate/substrate"); err != nil || r != fork {
+	if r, err := plugin.ReleaseOf(both, "v1.0.1", "ghcr.io/agent-substrate/substrate"); err != nil || r != fork {
 		t.Errorf("release of both = %+v, %v", r, err)
 	}
 }
@@ -390,7 +390,7 @@ func TestControlPlaneForMode3IsoAloneCarriesTheFork(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := controlplane.Options{Cluster: "c1", Region: "us-west-2", Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate",
+		o := controlplane.Options{Cluster: "c1", Region: "us-west-2", Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate",
 			SnapBucket: "b", SandboxClasses: "gvisor,microvm", Database: controlplane.DatabaseBundled}
 		if o.Needs, err = plugin.Merge(ps); err != nil {
 			t.Fatal(err)

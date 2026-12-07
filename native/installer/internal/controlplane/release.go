@@ -35,7 +35,7 @@ func InstalledRelease(ctx context.Context, kc string) (string, error) {
 }
 
 // CheckRelease refuses rel on a cluster whose control plane already runs
-// release have: v1.0.0 to a fork, a fork back to v1.0.0, or one tag to
+// release have: v1.0.1 to a fork, a fork back to v1.0.1, or one tag to
 // another. The installed control plane would keep its worker pools on one
 // release while it moved to the other, and a worker can reject what another
 // release's controller gives it, so the only way to change the release is to

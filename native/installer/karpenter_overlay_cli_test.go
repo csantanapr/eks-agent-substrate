@@ -123,7 +123,7 @@ func TestCLIMode3IsoOnANitroNodePoolWithANode(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	tree := plugin.ChosenRelease(plugin.ParseRecord(mode3.ID), "v1.0.0", "ghcr.io/agent-substrate/substrate").Locate(root, digest, "us-west-2").Tree
+	tree := plugin.ChosenRelease(plugin.ParseRecord(mode3.ID), "v1.0.1", "ghcr.io/agent-substrate/substrate").Locate(root, digest, "us-west-2").Tree
 	if err := os.MkdirAll(filepath.Join(tree, "demos", "counter"), 0o755); err != nil {
 		t.Fatal(err)
 	}

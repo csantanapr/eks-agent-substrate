@@ -82,9 +82,9 @@ func TestClusterConfigNodeGroupType(t *testing.T) {
 // under the environment); an empty TAGS stays empty, an empty release does
 // not.
 func TestNewSetupFromReadsTheReleaseAndTags(t *testing.T) {
-	env := map[string]string{"SUBSTRATE_TAG": "v1.0.1", "SUBSTRATE_IMAGE_REPO": "registry.example.com/substrate", "TAGS": ""}
+	env := map[string]string{"SUBSTRATE_TAG": "v1.0.0", "SUBSTRATE_IMAGE_REPO": "registry.example.com/substrate", "TAGS": ""}
 	s := NewSetupFrom(func(k string) (string, bool) { v, ok := env[k]; return v, ok })
-	if s.SubstrateTag != "v1.0.1" || s.ImageRepo != "registry.example.com/substrate" || s.Tags != "" || s.SandboxClasses != DefaultSandboxClasses {
+	if s.SubstrateTag != "v1.0.0" || s.ImageRepo != "registry.example.com/substrate" || s.Tags != "" || s.SandboxClasses != DefaultSandboxClasses {
 		t.Errorf("setup %+v", s)
 	}
 	s = NewSetupFrom(func(k string) (string, bool) { return "", k == "SUBSTRATE_TAG" })

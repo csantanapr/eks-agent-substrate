@@ -107,7 +107,7 @@ func ValidSandboxClasses(classes string) error {
 }
 
 // AteSetupClasses is the --sandbox-classes ate-setup gets, of its own two.
-// In ate-setup v1.0.0 (cmd/ate-setup/internal/steps, parseSandboxClasses
+// In ate-setup v1.0.1 (cmd/ate-setup/internal/steps, parseSandboxClasses
 // and applyInitialSandboxConfigs) gvisor applies one cluster-wide object,
 // the gvisor-default SandboxConfig, and microvm stages the Kata assets in
 // S3 and applies the microvm SandboxConfig; an empty value means both. Every

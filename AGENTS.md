@@ -38,7 +38,7 @@ same skills. Add a new skill under `.agents/skills/` only.
 - Settings come from `config.env`, then `config.local.env` (gitignored), under
   the environment. Never hardcode a cluster name, region, profile, account id
   or tag.
-- `patches/substrate-v1.0.0-eks.patch` is the reference `make -C native
+- `patches/substrate-v1.0.1-eks.patch` is the reference `make -C native
   parity` compares `native/deploy/eks` with.
 - The installer keeps its state under the user cache dir
   (`~/.cache/substrate-eks/` on Linux): a kubeconfig per cluster, the fetched
@@ -79,7 +79,7 @@ same skills. Add a new skill under `.agents/skills/` only.
   `setup-aws inventory` row in the same change.
 - **Pin images by digest** and pin tool versions.
 - **Agent Substrate changes for EKS go into `native/deploy/eks`**, with
-  `patches/substrate-v1.0.0-eks.patch` kept in step (`make -C native
+  `patches/substrate-v1.0.1-eks.patch` kept in step (`make -C native
   parity`). Do not fork the release images.
 
 ## Checks before you finish

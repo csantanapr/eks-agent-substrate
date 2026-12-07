@@ -337,7 +337,7 @@ func TestUnsupportedClusterCannotBeSelected(t *testing.T) {
 func TestPickerBadgesEachCluster(t *testing.T) {
 	m := toStep(t, New(testDeps(&recorder{}), newSetup("new")), state.Cluster)
 	v := m.View()
-	for _, want := range []string{"new                      1.37  * ✓ ready · Auto Mode", "installed v1.0.0", "partial install", "needs 1.37+", "+ Create a new cluster"} {
+	for _, want := range []string{"new                      1.37  * ✓ ready · Auto Mode", "installed v1.0.1", "partial install", "needs 1.37+", "+ Create a new cluster"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("picker lacks %q:\n%s", want, v)
 		}
@@ -449,7 +449,7 @@ func stripANSI(s string) string { return ansiSeq.ReplaceAllString(s, "") }
 // every installed plugin when the probe could not read the record; and no
 // plugin when it lists none.
 func TestGuardRemovalNamesTheRecordedPlugins(t *testing.T) {
-	const installed = "SUBSTRATE_EKS_INSTALLED true atelet image=ghcr.io/x/ate-api-server:v1.0.0"
+	const installed = "SUBSTRATE_EKS_INSTALLED true atelet image=ghcr.io/x/ate-api-server:v1.0.1"
 	for _, tc := range []struct {
 		name, probe string
 		want        []string // in the offer and the confirmation
@@ -498,7 +498,7 @@ func TestGuardRemovalNamesTheRecordedPlugins(t *testing.T) {
 // order (none when it lists none); the teardown flow, which reads no record,
 // has one row for them.
 func TestRemovalChecklistShowsThePluginsFirst(t *testing.T) {
-	const installed = "SUBSTRATE_EKS_INSTALLED true atelet image=ghcr.io/x/ate-api-server:v1.0.0"
+	const installed = "SUBSTRATE_EKS_INSTALLED true atelet image=ghcr.io/x/ate-api-server:v1.0.1"
 	tail := []string{"Delete ate-system with ate-setup", "Wait for the ate-system namespace to be gone"}
 	for _, tc := range []struct {
 		probe string

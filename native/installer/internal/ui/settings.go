@@ -137,7 +137,7 @@ var help = map[string]string{
 	"NODE_AMI_ID":             "The AMI of the node groups. Empty: the Amazon EKS optimized Amazon Linux 2023 AMI, which EKS picks. An AMI you bring must join the cluster with nodeadm (Amazon Linux 2023).",
 	"NODE_GROUP_TYPE":         "managed: EKS managed node groups. self-managed: an Auto Scaling group per node group, which you own, whose nodes join with the NodeConfig in their launch template. A cluster has one type.",
 	"TAGS":                    "Space-separated key=value tags on every AWS resource the install creates. The owner tag agent-substrate-on-eks/deployment=<cluster>.<region> is always added.",
-	"SUBSTRATE_TAG":           "The Agent Substrate release to install, such as v1.0.0. An install runs one release: with the AWS Nitro sandbox class (or the mode 3 plugin) it is the fork's release that class installs, and this one is kept for a run without it.",
+	"SUBSTRATE_TAG":           "The Agent Substrate release to install, such as v1.0.1. An install runs one release: with the AWS Nitro sandbox class (or the mode 3 plugin) it is the fork's release that class installs, and this one is kept for a run without it.",
 	"SUBSTRATE_IMAGE_REPO":    "Where the release's images come from.",
 	state.ClassGVisor:         "gVisor runs actors in a user-space kernel, on the gvisor node group." + classesHelp,
 	state.ClassMicroVM:        "microVM runs actors in Kata microVMs on the microvm node group, whose instance type needs nested virtualization." + classesHelp,

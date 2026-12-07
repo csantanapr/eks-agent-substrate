@@ -34,7 +34,7 @@ const (
 func TestCLIDemoOnANodePoolOnlyPool(t *testing.T) {
 	nodes := "substrate-eks-plugins=\nget nodes -l ate.dev/pool=system microvm\n"
 	err, out := runMain(t, nodes+karpenterCRDs+"\n"+gvisorPool, "--deploy-demo", "--sandbox-classes", "gvisor")
-	if err == nil || strings.Contains(out, "has no node labeled") || !strings.Contains(out, "no substrate v1.0.0 tree with demos/counter") {
+	if err == nil || strings.Contains(out, "has no node labeled") || !strings.Contains(out, "no substrate v1.0.1 tree with demos/counter") {
 		t.Errorf("gvisor as a NodePool: %v\n%s", err, out)
 	}
 	err, out = runMain(t, nodes+karpenterCRDs+"\n"+noNodePools, "--deploy-demo", "--sandbox-classes", "gvisor")
@@ -83,7 +83,7 @@ func TestCLIDemoGetsTheNodePoolArchitecture(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	rel := plugin.ChosenRelease(nil, "v1.0.0", "ghcr.io/agent-substrate/substrate")
+	rel := plugin.ChosenRelease(nil, "v1.0.1", "ghcr.io/agent-substrate/substrate")
 	tree := rel.Locate(root, digest, "us-west-2").Tree
 	if err := os.MkdirAll(filepath.Join(tree, "demos", "counter"), 0o755); err != nil {
 		t.Fatal(err)

@@ -223,7 +223,7 @@ func (f *fakeVerify) exec(ctx context.Context, _ io.Writer, c plugin.Cmd) error 
 			io.WriteString(w, `{"spec":{"template":{"spec":{"containers":[{"args":["--credential-provider-name=secretsmanager.amazonaws.com"]}]}}}}`)
 		}
 		return nil
-	case strings.HasSuffix(c.Argv[0], "kubectl-ate-v1.0.0"):
+	case strings.HasSuffix(c.Argv[0], "kubectl-ate-v1.0.1"):
 	case c.Argv[0] == "go":
 		return nil
 	default:
@@ -290,8 +290,8 @@ func runVerify(t *testing.T, f *fakeVerify) error {
 	plugin.Exec, probeGet = f.exec, f.get
 	freePort = func() (int, error) { f.ports++; return f.ports, nil }
 	pause = func(context.Context, time.Duration) error { return nil }
-	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate"}, TreeRoot: t.TempDir()}
-	c := check{k: ate{bin: "/cache/kubectl-ate-v1.0.0", o: o}, o: o, w: io.Discard, value: testValue, echo: "https://postman-echo.com/headers"}
+	o := plugin.Options{Cluster: "demo", Region: "us-west-2", Kubeconfig: "/kc", Release: plugin.Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate"}, TreeRoot: t.TempDir()}
+	c := check{k: ate{bin: "/cache/kubectl-ate-v1.0.1", o: o}, o: o, w: io.Discard, value: testValue, echo: "https://postman-echo.com/headers"}
 	defer c.stopAll()
 	return c.run(context.Background(), uri("111122223333", "us-west-2", "ate/ate-demo-credprovider/demo-demo-token"),
 		uri("111122223333", "us-west-2", "ate/ate-demo-credprovider/demo-untagged-token"), "postman-echo.com")
@@ -348,7 +348,7 @@ func TestWorkerPoolRunsTheReleaseWorker(t *testing.T) {
 	t.Cleanup(func() { pinRelease = prev })
 	pinRelease = func(_ context.Context, tagged string) (string, error) { return tagged + "@sha256:pinned", nil }
 	for _, rel := range []plugin.Release{
-		{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate"},
+		{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate"},
 		{Tag: "v1.0.0-mode3.9f36a0d", ImageRepo: "ghcr.io/csantanapr/substrate"},
 	} {
 		pool, err := workerPool(context.Background(), plugin.Options{Release: rel})

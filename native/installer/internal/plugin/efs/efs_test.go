@@ -72,14 +72,14 @@ func install(t *testing.T, f *fakeKube) plugin.Options {
 	plugin.Exec, Wait = f.exec, 0
 	t.Cleanup(func() { plugin.Exec, Wait = prevExec, prevWait })
 	tree := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(tree, "substrate-v1.0.0"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(tree, "substrate-v1.0.1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tree, "substrate-v1.0.0", "go.mod"), []byte("module go.ate.dev/substrate\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(tree, "substrate-v1.0.1", "go.mod"), []byte("module go.ate.dev/substrate\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return plugin.Options{Cluster: "demo", Region: "us-west-2", Profile: "p", Release: plugin.Release{Tag: "v1.0.0", ImageRepo: "ghcr.io/agent-substrate/substrate",
-		Tree: filepath.Join(tree, "substrate-v1.0.0")}, TreeRoot: tree, Kubeconfig: "/kc", Tags: "project=agent-substrate auto-delete=no"}
+	return plugin.Options{Cluster: "demo", Region: "us-west-2", Profile: "p", Release: plugin.Release{Tag: "v1.0.1", ImageRepo: "ghcr.io/agent-substrate/substrate",
+		Tree: filepath.Join(tree, "substrate-v1.0.1")}, TreeRoot: tree, Kubeconfig: "/kc", Tags: "project=agent-substrate auto-delete=no"}
 }
 
 // The counter demo's template as `kubectl ate get actor-template -o json`
@@ -238,7 +238,7 @@ func deployAnswers() map[string]string {
 func TestDeploy(t *testing.T) {
 	f := &fakeKube{answers: deployAnswers(), fail: map[string]bool{}}
 	o := install(t, f)
-	bin := KubectlAtePath("v1.0.0")
+	bin := KubectlAtePath("v1.0.1")
 	f.answers[bin+" get actor-template counter -a ate-demo-counter"] = counterJSON
 	f.fail[bin+" get actor-template counter-efs"] = true
 	f.fail[bin+" get actor-template counter-microvm"] = true
@@ -288,7 +288,7 @@ func TestDeploy(t *testing.T) {
 
 // Deploy stops when the counter demo is not there to add counter-efs to.
 func TestDeployNeedsTheCounterDemo(t *testing.T) {
-	f := &fakeKube{answers: deployAnswers(), fail: map[string]bool{KubectlAtePath("v1.0.0") + " get actor-template": true}}
+	f := &fakeKube{answers: deployAnswers(), fail: map[string]bool{KubectlAtePath("v1.0.1") + " get actor-template": true}}
 	o := install(t, f)
 	if err := deploy(context.Background(), io.Discard, o); err == nil || !strings.Contains(err.Error(), "deploy it first (--deploy-demo)") {
 		t.Fatalf("want the counter demo prerequisite, got %v", err)
@@ -306,7 +306,7 @@ func roundTripKube(t *testing.T, lose, keep bool) (*fakeKube, plugin.Options, St
 // requests after the suspend, as a dial with an expired cluster token does.
 // Any request resumes the actor, readyz included, as on a real cluster.
 func roundTripKubeDial(t *testing.T, lose, keep bool, resets int) (*fakeKube, plugin.Options, Storage) {
-	bin := KubectlAtePath("v1.0.0")
+	bin := KubectlAtePath("v1.0.1")
 	f := &fakeKube{answers: map[string]string{
 		bin + " get actor-template counter-efs": "{}",
 	}, fail: map[string]bool{}}
@@ -361,7 +361,7 @@ func roundTripKubeDial(t *testing.T, lose, keep bool, resets int) (*fakeKube, pl
 func TestRoundTrip(t *testing.T) {
 	f, o, s := roundTripKube(t, false, false)
 	var out bytes.Buffer
-	if err := RoundTrip(context.Background(), &out, o, Ate{Bin: KubectlAtePath("v1.0.0"), Kubeconfig: "/kc"}, s, Classes[0], false); err != nil {
+	if err := RoundTrip(context.Background(), &out, o, Ate{Bin: KubectlAtePath("v1.0.1"), Kubeconfig: "/kc"}, s, Classes[0], false); err != nil {
 		t.Fatalf("%v\n%s\n%s", err, out.String(), strings.Join(f.log, "\n"))
 	}
 	for _, want := range []string{"volume on access point fsap-9", "PASS: the file counter on efs continued", "PASS: deleting the actor deleted access point fsap-9"} {
@@ -379,7 +379,7 @@ func TestRoundTrip(t *testing.T) {
 func TestRoundTripSurvivesAFailedDialAfterTheSuspend(t *testing.T) {
 	_, o, s := roundTripKubeDial(t, false, false, 2)
 	var out bytes.Buffer
-	if err := RoundTrip(context.Background(), &out, o, Ate{Bin: KubectlAtePath("v1.0.0"), Kubeconfig: "/kc"}, s, Classes[0], false); err != nil {
+	if err := RoundTrip(context.Background(), &out, o, Ate{Bin: KubectlAtePath("v1.0.1"), Kubeconfig: "/kc"}, s, Classes[0], false); err != nil {
 		t.Fatalf("two resets after the suspend: %v\n%s", err, out.String())
 	}
 	if !strings.Contains(out.String(), "PASS: the file counter on efs continued") {
@@ -387,7 +387,7 @@ func TestRoundTripSurvivesAFailedDialAfterTheSuspend(t *testing.T) {
 	}
 	// A lost counter is still caught through the retry.
 	_, o, s = roundTripKubeDial(t, true, false, 2)
-	if err := RoundTrip(context.Background(), io.Discard, o, Ate{Bin: KubectlAtePath("v1.0.0"), Kubeconfig: "/kc"}, s, Classes[0], false); err == nil || !strings.Contains(err.Error(), "lost its file counter") {
+	if err := RoundTrip(context.Background(), io.Discard, o, Ate{Bin: KubectlAtePath("v1.0.1"), Kubeconfig: "/kc"}, s, Classes[0], false); err == nil || !strings.Contains(err.Error(), "lost its file counter") {
 		t.Errorf("lost counter behind resets: %v", err)
 	}
 }
@@ -396,7 +396,7 @@ func TestRoundTripSurvivesAFailedDialAfterTheSuspend(t *testing.T) {
 // access point outlives its actor.
 func TestRoundTripFails(t *testing.T) {
 	_, o, s := roundTripKube(t, true, false)
-	k := Ate{Bin: KubectlAtePath("v1.0.0"), Kubeconfig: "/kc"}
+	k := Ate{Bin: KubectlAtePath("v1.0.1"), Kubeconfig: "/kc"}
 	if err := RoundTrip(context.Background(), io.Discard, o, k, s, Classes[0], false); err == nil || !strings.Contains(err.Error(), "lost its file counter") {
 		t.Errorf("lost counter: %v", err)
 	}

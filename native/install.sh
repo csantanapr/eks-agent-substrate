@@ -33,7 +33,7 @@ RELEASES_URL="${RELEASES_URL:-https://github.com/csantanapr/eks-agent-substrate/
 
 # The Go the installer needs. The installer's own go.mod asks for 1.26, and
 # its control plane step runs Agent Substrate's ate-setup, whose go.mod (at
-# v1.0.0) asks for 1.27. The install runs Go with GOTOOLCHAIN=local, so an
+# v1.0.1) asks for 1.27. The install runs Go with GOTOOLCHAIN=local, so an
 # older Go cannot fetch a newer toolchain by itself.
 GO_MIN_MAJOR=1
 GO_MIN_MINOR=27
@@ -118,7 +118,7 @@ fetch_release() {
         # GitHub redirects <releases>/latest to <releases>/tag/<latest tag>.
         local latest
         if ! latest="$(curl -fsSL --proto '=https' --proto-redir '=https' -o /dev/null -w '%{url_effective}' "${RELEASES_URL}/latest")"; then
-            echo "error: could not find the latest release at ${RELEASES_URL}; name one: --from-release v2.0.0" >&2
+            echo "error: could not find the latest release at ${RELEASES_URL}; name one: --from-release v2.3.0" >&2
             exit 1
         fi
         version="${latest##*/}"
@@ -128,7 +128,7 @@ fetch_release() {
     # dot-separated identifiers are never empty (no '/', and no '..').
     local tag_re='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
     if [[ ! "${version}" =~ ${tag_re} ]]; then
-        echo "error: '${version}' is not a substrate-eks release tag such as v2.0.0; name one: --from-release v2.0.0" >&2
+        echo "error: '${version}' is not a substrate-eks release tag such as v2.3.0; name one: --from-release v2.3.0" >&2
         exit 1
     fi
 

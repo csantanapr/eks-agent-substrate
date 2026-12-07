@@ -303,7 +303,7 @@ func (b builder) controlPlane(s *state.Setup) execx.Spec {
 	sim = append(sim,
 		controlplane.CachedLine+rel.Tag,
 		eksoverlay.LinePrefix+"added deploy/eks to "+eksoverlay.BaseKustomization,
-		eksoverlay.LinePrefix+"applied code patch ate-setup-s3-assets-v1.0.0.patch",
+		eksoverlay.LinePrefix+"applied code patch ate-setup-s3-assets-v1.0.1.patch",
 	)
 	// The StorageClass prerequisite, as applyStorageClass prints it: always
 	// for the bundled database, and on a cluster this installer created.

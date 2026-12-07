@@ -74,7 +74,7 @@ func TestReleaseBinaryUsesItsOwnFiles(t *testing.T) {
 	}
 	checkout := func() string {
 		co := t.TempDir()
-		write(filepath.Join(co, "config.env"), "SUBSTRATE_TAG=v1.0.0\n")
+		write(filepath.Join(co, "config.env"), "SUBSTRATE_TAG=v1.0.1\n")
 		write(filepath.Join(co, "native", "tools", "setup-aws", "go.mod"), "module x\n")
 		write(filepath.Join(co, "native", "deploy", "eks", "components", "eks", "kustomization.yaml"), "kind: Component\n")
 		return co

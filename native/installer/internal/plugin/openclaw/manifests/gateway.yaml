@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# The always-on OpenClaw gateway on EKS with Agent Substrate v1.0.0.
+# The always-on OpenClaw gateway on EKS with Agent Substrate v1.0.1.
 #
 # Nothing here is reachable from outside the cluster: the Service is ClusterIP
 # and the Control UI is reached with `kubectl port-forward`. There is no
@@ -161,7 +161,7 @@ spec:
               mountPath: /home/node/state/.openclaw/cache
       containers:
         - name: gateway
-          # OpenClaw + compiled substrate plugin + kubectl-ate v1.0.0
+          # OpenClaw + compiled substrate plugin + kubectl-ate v1.0.1
           # (build/gateway.Dockerfile).
           image: REPLACE_WITH_GATEWAY_IMAGE@REPLACE_WITH_GATEWAY_DIGEST
           command:
