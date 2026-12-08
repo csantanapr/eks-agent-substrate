@@ -253,3 +253,50 @@ func TestDeleteOfAClusterThatIsGone(t *testing.T) {
 		t.Errorf("denied read: calls %v, output %q", *calls, out.String())
 	}
 }
+
+// With the Helm method, the releases go in reverse order of install, after
+// the plugins and before ate-setup's delete.
+func TestDeleteUninstallsTheHelmReleasesFirst(t *testing.T) {
+	o, calls, _ := deleteEnv(t, nil, nil)
+	o.Method, o.Charts = MethodHelm, t.TempDir()
+	for _, p := range []string{"charts/substrate-crds/Chart.yaml", "charts/substrate-podcert/Chart.yaml",
+		"charts/substrate-atelet/Chart.yaml", "charts/substrate/Chart.yaml", "hack/tools/helm/go.mod"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(o.Charts, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(o.Charts, p), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prevHelm, prevRun := helmBinary, runCommand
+	t.Cleanup(func() { helmBinary, runCommand = prevHelm, prevRun })
+	helmBinary = func(context.Context, io.Writer, string) (string, error) { return "/bin/helm", nil }
+	runCommand = func(_ context.Context, _ io.Writer, c command) error {
+		*calls = append(*calls, deleteCall{c.Dir, c.Env, c.Argv})
+		return nil
+	}
+	if err := Delete(context.Background(), io.Discard, o); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range *calls {
+		switch {
+		case c.argv[0] == "plugins":
+			got = append(got, "plugins")
+		case c.argv[0] == "/bin/helm":
+			if c.argv[1] != "uninstall" || !slices.Contains(c.argv, "--ignore-not-found") {
+				t.Errorf("helm %v", c.argv)
+			}
+			got = append(got, "uninstall "+c.argv[2])
+		case slices.Contains(c.argv, "./cmd/ate-setup"):
+			got = append(got, "ate-setup delete")
+		case c.argv[0] == "kubectl":
+			got = append(got, "wait")
+		}
+	}
+	want := []string{"plugins", "uninstall substrate", "uninstall substrate-atelet", "uninstall substrate-podcert",
+		"uninstall substrate-crds", "ate-setup delete", "wait"}
+	if !slices.Equal(got, want) {
+		t.Errorf("calls:\n got %q\nwant %q", got, want)
+	}
+}

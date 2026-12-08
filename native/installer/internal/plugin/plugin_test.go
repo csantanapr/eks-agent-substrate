@@ -157,3 +157,38 @@ func TestAutoModeProblem(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeAteletVariants(t *testing.T) {
+	iso := AteletVariant{Name: "iso", Pool: "isolated", BinDir: "/b", ConfigYAML: "c"}
+	n, err := Merge([]Plugin{
+		{ID: "a", Needs: Needs{AteletVariants: []AteletVariant{iso}}},
+		{ID: "b", Needs: Needs{AteletVariants: []AteletVariant{iso}}},
+	})
+	if err != nil || len(n.AteletVariants) != 1 || n.AteletVariants[0] != iso {
+		t.Errorf("Merge of one variant twice = %+v, %v", n.AteletVariants, err)
+	}
+	other := iso
+	other.Pool = "elsewhere"
+	if _, err := Merge([]Plugin{
+		{ID: "a", Needs: Needs{AteletVariants: []AteletVariant{iso}}},
+		{ID: "b", Needs: Needs{AteletVariants: []AteletVariant{other}}},
+	}); err == nil || !strings.Contains(err.Error(), "atelet variant iso") {
+		t.Errorf("Merge of two different variants named iso: err = %v", err)
+	}
+}
+
+// A variant names the NITRO_COMPUTE it is for; the same name under two
+// modes is two variants, and AteletVariantsFor picks one mode's.
+func TestAteletVariantsFor(t *testing.T) {
+	auto := AteletVariant{Name: "iso", NitroCompute: NitroAutoMode, Pool: "isolated", BinDir: "/b", ConfigYAML: "c"}
+	group := AteletVariant{Name: "iso", NitroCompute: NitroNodeGroup, Pool: "nitro", BinDir: "/etc/eks/image-credential-provider", ConfigPath: "/etc/eks/image-credential-provider/config.json"}
+	n, err := Merge([]Plugin{{ID: "a", Needs: Needs{AteletVariants: []AteletVariant{auto, group}}}})
+	if err != nil || len(n.AteletVariants) != 2 {
+		t.Fatalf("Merge = %+v, %v", n.AteletVariants, err)
+	}
+	for mode, want := range map[string]AteletVariant{"": auto, NitroAutoMode: auto, NitroNodeGroup: group} {
+		if got := n.AteletVariantsFor(mode); len(got) != 1 || got[0] != want {
+			t.Errorf("AteletVariantsFor(%q) = %+v", mode, got)
+		}
+	}
+}

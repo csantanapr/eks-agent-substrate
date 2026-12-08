@@ -322,17 +322,20 @@ func (s *fakeSM) RotateSecret(_ context.Context, in *secretsmanager.RotateSecret
 type fakeK8s struct {
 	sm                *fakeSM
 	bundled, noSecret bool
-	crds              bool
-	envOK             bool // ESO pods have Pod Identity credentials
-	restarts          int
-	reloaderOff       bool
-	leakRawFields     bool
-	loginFailure      bool
-	secretUsers       map[string]string
-	gen               int
-	atespaces         map[string]bool
-	argv, applied     []string
-	reads             int
+	// helm is a control plane the Helm charts installed: the connection
+	// strings are in the two Secrets the substrate chart reads.
+	helm          bool
+	crds          bool
+	envOK         bool // ESO pods have Pod Identity credentials
+	restarts      int
+	reloaderOff   bool
+	leakRawFields bool
+	loginFailure  bool
+	secretUsers   map[string]string
+	gen           int
+	atespaces     map[string]bool
+	argv, applied []string
+	reads         int
 	// objects are what `get <kind> <name> -o json` finds, by "kind/name"
 	// (none: a cluster with no ESO or Reloader yet).
 	objects map[string]string
@@ -398,9 +401,27 @@ func (f *fakeK8s) exec(_ context.Context, _ io.Writer, c plugin.Cmd) error {
 	}
 	switch {
 	case args == "-n ate-system get secret ate-api-server-secret-envvars --ignore-not-found -o name":
-		if !f.noSecret {
+		if !f.noSecret && !f.helm {
 			io.WriteString(out, "secret/ate-api-server-secret-envvars\n")
 		}
+	case args == "-n ate-system get secret substrate-postgres-owner --ignore-not-found -o name":
+		if !f.noSecret && f.helm {
+			io.WriteString(out, "secret/substrate-postgres-owner\n")
+		}
+	case args == "-n ate-system get secret substrate-postgres-owner -o json" && f.helm:
+		f.reads++
+		if f.reads > 1 {
+			f.sync()
+		}
+		b, _ := json.Marshal(map[string]any{"data": map[string]string{"ownerConnectionString": f.dsn(f.secretUsers[ownerDSNKey])}})
+		out.Write(b)
+	case args == "-n ate-system get secret substrate-postgres-readwrite -o json" && f.helm:
+		d := map[string]string{"readWriteConnectionString": f.dsn(f.secretUsers[rwDSNKey])}
+		if f.leakRawFields {
+			d["rw_password"] = base64.StdEncoding.EncodeToString([]byte(testPassword))
+		}
+		b, _ := json.Marshal(map[string]any{"data": d})
+		out.Write(b)
 	case args == "-n ate-system get statefulset postgres --ignore-not-found -o name":
 		if f.bundled {
 			io.WriteString(out, "statefulset.apps/postgres\n")
@@ -724,5 +745,70 @@ func TestStagesAndLogins(t *testing.T) {
 	}
 	if got := podsWithout(nil, "A"); len(got) != 1 || got[0] != "(none)" {
 		t.Errorf("no pods = %v", got)
+	}
+}
+
+// On a control plane the Helm charts installed, deploy merges each login
+// into the Secret the substrate chart reads it from, and verify reads them
+// there.
+func TestDeployHelm(t *testing.T) {
+	fixtures(t, esoFixture, reloaderFixture)
+	f := newFakeK8s(newFakeSM())
+	f.helm = true
+	cluster(t, f)
+	var out strings.Builder
+	if err := deploy(context.Background(), &out, testOptions()); err != nil {
+		t.Fatalf("%v\n%s", err, strings.Join(f.argv, "\n"))
+	}
+	all := strings.Join(f.applied, "\n---\n")
+	for _, want := range []string{"name: " + externalSecretOwner, "name: substrate-postgres-owner", "ownerConnectionString:",
+		"name: " + externalSecretReadWrite, "name: substrate-postgres-readwrite", "readWriteConnectionString:"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("nothing applied has %q", want)
+		}
+	}
+	for _, a := range f.applied {
+		if strings.Contains(a, "kind: ExternalSecret") && strings.Contains(a, "name: ate-api-server-secret-envvars") {
+			t.Error("an ExternalSecret writes ate-setup's Secret on a Helm install")
+		}
+	}
+	waits := strings.Join(f.argv, "\n")
+	for _, name := range []string{externalSecretOwner, externalSecretReadWrite} {
+		if !strings.Contains(waits, "wait externalsecret "+name+" --for=condition=Ready") {
+			t.Errorf("did not wait for ExternalSecret %s", name)
+		}
+	}
+}
+
+func TestVerifyRotatesHelm(t *testing.T) {
+	f := newFakeK8s(newFakeSM())
+	f.helm = true
+	cluster(t, f)
+	var out strings.Builder
+	if err := verify(context.Background(), &out, testOptions()); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), SyncedLine) || !strings.Contains(out.String(), VerifyPass) || strings.Contains(out.String(), testPassword) {
+		t.Errorf("verify:\n%s", out.String())
+	}
+	// A raw login field in a chart's Secret fails the check, without the value.
+	f = newFakeK8s(newFakeSM())
+	f.helm, f.leakRawFields = true, true
+	cluster(t, f)
+	out.Reset()
+	err := verify(context.Background(), &out, testOptions())
+	if err == nil || !strings.Contains(err.Error(), "substrate-postgres-readwrite has 2 keys") || strings.Contains(err.Error(), testPassword) {
+		t.Errorf("raw fields in the readwrite Secret: err = %v", err)
+	}
+}
+
+func TestRenderHelm(t *testing.T) {
+	out, err := render(externalSecretHelmYAML, plugin.Options{Cluster: "demo", Region: "us-west-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "region: us-west-2") || !strings.Contains(out, `key: "demo/ate-owner"`) || !strings.Contains(out, `key: "demo/ate-readwrite"`) ||
+		strings.Count(out, "kind: ExternalSecret") != 2 {
+		t.Errorf("rendered:\n%s", out)
 	}
 }

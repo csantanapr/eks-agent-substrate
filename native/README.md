@@ -219,6 +219,7 @@ the notes printed on exit.
 | `--sandbox-classes` | `SANDBOX_CLASSES` (`gvisor,microvm`) | The sandbox classes, in any combination of `gvisor`, `microvm` and `nitro` (the AWS Nitro sandbox: Auto Mode, or the `nitro` node group with `--nitro-compute node-group`). They decide a new cluster's node groups. |
 | `--database` | `rds` | `rds` (Amazon RDS for PostgreSQL) or `bundled` (in-cluster PostgreSQL). |
 | `--nitro-compute` | `NITRO_COMPUTE` (`auto-mode`) | Where the `nitro` class runs: `auto-mode` (nodes EKS Auto Mode launches) or `node-group` (the `nitro` node group, from the Nitro Sandbox AMI `NITRO_AMI_ID`). The wizard passes it to the steps that deploy, check or remove `mode3-iso` when it is not the default. A check or a removal of `mode3-iso` uses the value the cluster recorded at its deploy, when there is one. |
+| `--control-plane-method`, `--charts` | `ate-setup`, none | `helm` installs the control plane with the Helm charts in `--charts` ([preview](#installing-with-the-helm-charts-preview)). |
 | `--demo` | off | End the install with the counter demo, and check it. |
 | `--plugins` | none (the wizard preselects `llm-gateway` where the cluster gets the `system` group anyway) | Comma-separated plugin IDs to preselect. |
 | `--dry-run` | off | Walk every screen with simulated commands; nothing touches AWS. |
@@ -523,6 +524,39 @@ change stays a Go patch in `deploy/eks/patches/`.
 The overlay renders the same manifests, and the same Go change, as the
 reference patch `patches/substrate-v1.0.1-eks.patch` on the same release. `make parity`
 checks this on a fresh clone of upstream, and CI runs it on every pull request.
+
+## Installing with the Helm charts (preview)
+
+`--deploy-control-plane --control-plane-method helm --charts DIR` installs
+the control plane with Agent Substrate's Helm charts in place of
+`ate-setup deploy ate-system`. `DIR` is a checkout of
+csantanapr/substrate's `helm-charts-mode3` branch: the charts of
+[agent-substrate/substrate#4149](https://github.com/agent-substrate/substrate/pull/4149)
+on the mode 3 fork, with three values added that EKS needs
+(`atelet.affinity`, `atelet.variants` and `placement`). It runs on RDS only;
+the charts bring no PostgreSQL. It also installs only the mode 3 fork's
+release, which the `mode3` or `mode3-iso` plugin (the nitro class) selects:
+the charts give atelet `--network-workers`, which upstream releases such as
+v1.0.1 do not have, and the step refuses any other release.
+
+`internal/helmvalues` builds the values from the same settings, so the
+charts make what deploy/eks makes:
+
+| Setting | How the values carry it |
+|---|---|
+| S3 for snapshots and microVM assets, through EKS Pod Identity | `objectStorePlugin.extraEnv` in both charts; `ateApi.snapshotLocation` and `sandboxConfigs.microvm.assetBucket` as `s3://` |
+| The AL2023 image credential provider, atelet on the `gvisor` and `microvm` groups | `atelet.imageCredentialProviderConfig` and `atelet.affinity` |
+| RDS over TLS verify-full | The Secrets `substrate-postgres-owner`, `substrate-postgres-readwrite` and `postgres-server-ca`, which the step writes from kubectl's stdin |
+| `--cordon-system-infra-components` on Auto Mode | `placement` in the substrate and substrate-podcert charts |
+| The plugins' preview gates, credential providers and ingress clients | `preview`, `atenetEgress.extraCredentialProviders`, `atenetRouter.ingressAllowedSPIFFEIDs` |
+| The nitro class's `atelet-iso` | `atelet.variants`, from mode3-iso's needs: on Auto Mode's isolated Bottlerocket nodes with `NITRO_COMPUTE=auto-mode`, on the `nitro` node group's AL2023 nodes with `node-group`. The plugin then leaves `atelet-iso` to the release |
+
+The step installs the charts in their order (substrate-crds,
+substrate-podcert, substrate-atelet, substrate), with helm built from the
+checkout's own pinned `hack/tools/helm` module. `ate-setup`, from the pinned
+tree, still creates the CA and key pools and stages the microVM assets.
+`--remove-control-plane` with the same two flags uninstalls the releases
+before `ate-setup delete ate-system`.
 
 ## Picking up substrate-gke's improvements
 

@@ -120,6 +120,14 @@ func Delete(ctx context.Context, w io.Writer, o Options) error {
 		return err
 	}
 
+	if o.method() == MethodHelm {
+		if err := uninstallHelm(ctx, w, o, cl.Name, kc); err != nil {
+			return err
+		}
+	}
+	// After a Helm install too: it deletes what the charts made by name (the
+	// CRDs the charts keep, the key pools ate-setup created, the
+	// namespaces), with Helm's release records in them.
 	del := []string{"go", "run", "./cmd/ate-setup", "delete", "ate-system", "--context", cl.Name}
 	fmt.Fprintln(w, "$ "+strings.Join(del, " "))
 	if err := deleteRun(ctx, w, tree, AteSetupEnv(o, kc), del...); err != nil {

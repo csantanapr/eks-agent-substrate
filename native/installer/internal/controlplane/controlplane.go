@@ -74,6 +74,11 @@ type Options struct {
 	// Plugin carries the paths and tags a plugin's removal needs; Delete
 	// removes every recorded plugin before ate-system.
 	Plugin plugin.Options
+	// Method is how the control plane is installed: MethodAteSetup (the
+	// default, also when empty) runs `ate-setup deploy ate-system`, and
+	// MethodHelm installs Agent Substrate's Helm charts from Charts, a
+	// checkout of csantanapr/substrate's helm-charts-mode3 branch (helm.go).
+	Method, Charts string
 
 	// caFile is the RDS CA bundle Deploy downloaded, for ate-setup.
 	caFile string
@@ -283,6 +288,18 @@ func Deploy(ctx context.Context, w io.Writer, o Options) error {
 	if db := o.db(); db != DatabaseRDS && db != DatabaseBundled {
 		return fmt.Errorf("database %q is not %s or %s", db, DatabaseRDS, DatabaseBundled)
 	}
+	switch o.method() {
+	case MethodAteSetup:
+	case MethodHelm:
+		if o.db() != DatabaseRDS {
+			return errors.New("--control-plane-method helm installs on RDS only: the charts bring no PostgreSQL")
+		}
+		if err := checkCharts(o.Charts); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("control plane method %q is not %s or %s", o.Method, MethodAteSetup, MethodHelm)
+	}
 	cl, err := describeCluster(ctx, o.Profile, o.Region, o.Cluster)
 	if err != nil {
 		return err
@@ -312,6 +329,12 @@ func Deploy(ctx context.Context, w io.Writer, o Options) error {
 	ids, err := resolvePlugins(ctx, w, &o, &po)
 	if err != nil {
 		return err
+	}
+	// The charts (helm-charts-mode3) follow the mode 3 fork's manifests:
+	// atelet gets --network-workers, which no upstream release's atelet
+	// knows. A plugin's Source is the only way to that release.
+	if o.method() == MethodHelm && o.Needs.Source == nil {
+		return fmt.Errorf("--control-plane-method helm installs the mode 3 fork's release only (its charts pass atelet flags upstream %s lacks): add --plugins mode3 or mode3-iso, or use --control-plane-method %s", o.Tag, MethodAteSetup)
 	}
 	// Before anything is fetched or applied: a chosen plugin whose own
 	// deploy would refuse this run's NITRO_COMPUTE (another than the record
@@ -355,7 +378,11 @@ func Deploy(ctx context.Context, w io.Writer, o Options) error {
 	if err := applyOverlay(w, tree, o.Overlay, o.Region); err != nil {
 		return err
 	}
-	if err := install(ctx, w, o, cl.Name, kc, tree); err != nil {
+	installFn := install
+	if o.method() == MethodHelm {
+		installFn = installHelm
+	}
+	if err := installFn(ctx, w, o, cl.Name, kc, tree); err != nil {
 		return err
 	}
 	if len(ids) > 0 {

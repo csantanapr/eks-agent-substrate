@@ -46,6 +46,7 @@ import (
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/controlplane"
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/plugin"
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/plugin/mode3"
+	"sigs.k8s.io/kustomize/kyaml/yaml"
 )
 
 // ID is the plugin ID.
@@ -109,7 +110,7 @@ func init() {
 		// Run records the NITRO_COMPUTE of a deploy, and checks and removes
 		// with it.
 		FollowsNitroCompute: true,
-		Needs:               mode3.Needs,
+		Needs:               needs(),
 		// One node for the two worker Pods, launched by Auto Mode: a
 		// c6i.xlarge on-demand on sub-p15, $0.17 in us-west-2, plus the
 		// $0.0204 Auto Mode fee. (With NITRO_COMPUTE=node-group the nodes
@@ -117,6 +118,101 @@ func init() {
 		HourlyUSD: 0.19,
 		Deploy:    deploy, Verify: verify, Remove: remove,
 	})
+}
+
+// needs is mode 3's (the fork's release and the NetworkWorkers gate), plus
+// the atelet variant a Helm-chart install renders in place of the copy of
+// atelet deploy makes, one for each NITRO_COMPUTE: on Auto Mode's
+// Bottlerocket nodes (AteletIso) and on the nitro node group's AL2023 nodes
+// (AteletIsoNodeGroup, atelet's own credential provider).
+func needs() plugin.Needs {
+	n := mode3.Needs
+	n.AteletVariants = []plugin.AteletVariant{
+		{Name: IsoVariant, NitroCompute: plugin.NitroAutoMode, Pool: PoolValue,
+			BinDir: BottlerocketProviderBinDir, ConfigYAML: ProviderConfig()},
+		{Name: IsoVariant, NitroCompute: plugin.NitroNodeGroup, Pool: NitroPool,
+			BinDir: AL2023ProviderBinDir, ConfigPath: AL2023ProviderConfig},
+	}
+	return n
+}
+
+// IsoVariant is the atelet variant's name: its DaemonSet is atelet-iso.
+const IsoVariant = "iso"
+
+// Where the kubelet image credential provider is: on Auto Mode's
+// Bottlerocket nodes (binaries only; the config is the ConfigMap's), and on
+// the EKS AL2023 nodes (deploy/eks's hostPaths).
+const (
+	BottlerocketProviderBinDir = "/usr/libexec/kubernetes/kubelet/plugins"
+	AL2023ProviderBinDir       = "/etc/eks/image-credential-provider"
+	AL2023ProviderConfig       = "/etc/eks/image-credential-provider/config.json"
+)
+
+// ProviderConfig is the config.yaml of ConfigMap atelet-iso-credential-provider.
+func ProviderConfig() string {
+	var cm struct {
+		Data map[string]string `yaml:"data"`
+	}
+	if err := yaml.Unmarshal(providerManifest, &cm); err != nil {
+		panic("atelet-iso-credential-provider.yaml: " + err.Error())
+	}
+	return cm.Data["config.yaml"]
+}
+
+// HelmReleaseAnnotation is the annotation Helm puts on every object of a
+// release: its value is the release name.
+const HelmReleaseAnnotation = "meta.helm.sh/release-name"
+
+// helmRelease is the Helm release that owns DaemonSet name in ate-system, or
+// "" for none or no such DaemonSet; tests replace it.
+var helmRelease = func(ctx context.Context, o plugin.Options, name string) (string, error) {
+	var out bytes.Buffer
+	if err := plugin.Kubectl(ctx, io.Discard, o, nil, &out, "-n", "ate-system", "get", "ds", name,
+		"--ignore-not-found", "-o", `jsonpath={.metadata.annotations.meta\.helm\.sh/release-name}`); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out.String()), nil
+}
+
+// HelmIsoLine is printed when a Helm release renders atelet-iso.
+const HelmIsoLine = AteletName + " is rendered by Helm release "
+
+// deployAteletIso runs atelet on the nodes of where (the isolated or the
+// nitro nodes). A control plane the Helm charts installed renders atelet-iso
+// from this plugin's atelet variant for the NITRO_COMPUTE (needs), so there
+// it only checks that the DaemonSet is there. Otherwise it applies config,
+// when there is one, and the copy of atelet that transform makes.
+func deployAteletIso(ctx context.Context, w io.Writer, o plugin.Options, where string, config []byte, transform func([]byte) ([]byte, error)) error {
+	atelet, err := helmRelease(ctx, o, "atelet")
+	if err != nil {
+		return err
+	}
+	if atelet != "" {
+		iso, err := helmRelease(ctx, o, AteletName)
+		if err != nil {
+			return err
+		}
+		if iso == "" {
+			return fmt.Errorf("Helm release %s runs atelet but renders no %s; deploy the control plane again with --plugins %s, which adds its atelet variant", atelet, AteletName, ID)
+		}
+		fmt.Fprintln(w, HelmIsoLine+iso)
+		return nil
+	}
+	fmt.Fprintln(w, AteletName+" on the "+where+" nodes")
+	if config != nil {
+		if err := plugin.Kubectl(ctx, w, o, config, nil, "apply", "-f", "-"); err != nil {
+			return err
+		}
+	}
+	var ds bytes.Buffer
+	if err := plugin.Kubectl(ctx, w, o, nil, &ds, "-n", "ate-system", "get", "ds", "atelet", "-o", "json"); err != nil {
+		return err
+	}
+	iso, err := transform(ds.Bytes())
+	if err != nil {
+		return err
+	}
+	return plugin.Kubectl(ctx, w, o, iso, nil, "apply", "-f", "-")
 }
 
 // needsAutoMode is why the plugin needs EKS Auto Mode (Plugin.NeedsAutoMode):
@@ -256,19 +352,7 @@ func deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
 		return err
 	}
 
-	fmt.Fprintln(w, AteletName+" on the isolated nodes")
-	if err := plugin.Kubectl(ctx, w, o, providerManifest, nil, "apply", "-f", "-"); err != nil {
-		return err
-	}
-	var atelet bytes.Buffer
-	if err := plugin.Kubectl(ctx, w, o, nil, &atelet, "-n", "ate-system", "get", "ds", "atelet", "-o", "json"); err != nil {
-		return err
-	}
-	ds, err := AteletIso(atelet.Bytes())
-	if err != nil {
-		return err
-	}
-	if err := plugin.Kubectl(ctx, w, o, ds, nil, "apply", "-f", "-"); err != nil {
+	if err := deployAteletIso(ctx, w, o, "isolated", providerManifest, AteletIso); err != nil {
 		return err
 	}
 	return deployPool(ctx, w, o, tree, Iso, arch)
@@ -342,12 +426,23 @@ func remove(ctx context.Context, w io.Writer, o plugin.Options) error {
 	if err := deleteImage(ctx, w, o, CounterTag); err != nil {
 		return err
 	}
-	fmt.Fprintln(w, "Deleting "+AteletName+" and its credential provider config")
-	if err := plugin.Kubectl(ctx, w, o, nil, nil, "-n", "ate-system", "delete", "daemonset", AteletName, "--ignore-not-found", "--wait=true"); err != nil {
+	// A Helm release's atelet-iso goes with the release (or with a control
+	// plane deploy without this plugin): deleting it here would only make
+	// Helm's release drift.
+	iso, err := helmRelease(ctx, o, AteletName)
+	if err != nil {
 		return err
 	}
-	if err := plugin.Kubectl(ctx, w, o, providerManifest, nil, "delete", "-f", "-", "--ignore-not-found"); err != nil {
-		return err
+	if iso != "" {
+		fmt.Fprintln(w, HelmIsoLine+iso+"; it goes with the release")
+	} else {
+		fmt.Fprintln(w, "Deleting "+AteletName+" and its credential provider config")
+		if err := plugin.Kubectl(ctx, w, o, nil, nil, "-n", "ate-system", "delete", "daemonset", AteletName, "--ignore-not-found", "--wait=true"); err != nil {
+			return err
+		}
+		if err := plugin.Kubectl(ctx, w, o, providerManifest, nil, "delete", "-f", "-", "--ignore-not-found"); err != nil {
+			return err
+		}
 	}
 	if nodeGroupMode(o) {
 		if err := nodePoolLeft(ctx, w, o); err != nil {

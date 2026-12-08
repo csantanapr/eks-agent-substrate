@@ -201,7 +201,7 @@ func AteletIso(atelet []byte) ([]byte, error) {
 		}
 		switch vol["name"] {
 		case providerBin:
-			vol["hostPath"] = obj{"path": "/usr/libexec/kubernetes/kubelet/plugins", "type": "Directory"}
+			vol["hostPath"] = obj{"path": BottlerocketProviderBinDir, "type": "Directory"}
 			found[providerBin] = true
 		case providerConfig:
 			delete(vol, "hostPath")

@@ -9,6 +9,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/helmvalues"
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/plugin"
 )
 
@@ -18,6 +19,8 @@ const ID = "db-rotation"
 var (
 	//go:embed external-secret.yaml
 	externalSecretYAML string
+	//go:embed external-secret-helm.yaml
+	externalSecretHelmYAML string
 	//go:embed reloader-config.yaml
 	reloaderConfigYAML []byte
 )
@@ -32,6 +35,33 @@ const (
 	// bundledDB is the StatefulSet of ate-setup's bundled PostgreSQL.
 	bundledDB = "postgres"
 )
+
+// The ExternalSecrets of a control plane the Helm charts installed, one per
+// Secret the substrate chart reads a connection string from.
+const (
+	externalSecretOwner     = "ate-api-server-db-owner"
+	externalSecretReadWrite = "ate-api-server-db-readwrite"
+)
+
+// helmInstalled reports how the control plane holds its connection strings:
+// false for ate-setup's ate-api-server-secret-envvars, true for the Secrets
+// the substrate chart reads (helmvalues), and an error when neither is there.
+func helmInstalled(ctx context.Context, w io.Writer, o plugin.Options) (bool, error) {
+	for _, c := range []struct {
+		name string
+		helm bool
+	}{{envSecret, false}, {helmvalues.PostgresOwnerSecret, true}} {
+		s, err := output(ctx, w, o, "-n", ateNS, "get", "secret", c.name, "--ignore-not-found", "-o", "name")
+		if err != nil {
+			return false, err
+		}
+		if strings.TrimSpace(s) != "" {
+			return c.helm, nil
+		}
+	}
+	return false, fmt.Errorf("the control plane is not installed (no Secret %s/%s or %s/%s): run --deploy-control-plane --database rds first",
+		ateNS, envSecret, ateNS, helmvalues.PostgresOwnerSecret)
+}
 
 const (
 	esoCRD      = "externalsecrets.external-secrets.io"
@@ -71,24 +101,22 @@ func output(ctx context.Context, w io.Writer, o plugin.Options, args ...string) 
 }
 
 // requireRDS refuses an install whose control plane uses the bundled
-// PostgreSQL, whose logins are not in Secrets Manager.
-func requireRDS(ctx context.Context, w io.Writer, o plugin.Options) error {
-	s, err := output(ctx, w, o, "-n", ateNS, "get", "secret", envSecret, "--ignore-not-found", "-o", "name")
+// PostgreSQL, whose logins are not in Secrets Manager, and reports whether
+// the Helm charts installed it (helmInstalled).
+func requireRDS(ctx context.Context, w io.Writer, o plugin.Options) (bool, error) {
+	helm, err := helmInstalled(ctx, w, o)
 	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(s) == "" {
-		return fmt.Errorf("the control plane is not installed (no Secret %s/%s): run --deploy-control-plane --database rds first", ateNS, envSecret)
+		return false, err
 	}
 	b, err := output(ctx, w, o, "-n", ateNS, "get", "statefulset", bundledDB, "--ignore-not-found", "-o", "name")
 	if err != nil {
-		return err
+		return false, err
 	}
 	if strings.TrimSpace(b) != "" {
-		return fmt.Errorf("db-rotation rotates the RDS logins, and this install uses the bundled PostgreSQL (StatefulSet %s/%s): "+
+		return false, fmt.Errorf("db-rotation rotates the RDS logins, and this install uses the bundled PostgreSQL (StatefulSet %s/%s): "+
 			"install with --database rds to use it; remove the plugin to delete its AWS resources", ateNS, bundledDB)
 	}
-	return nil
+	return helm, nil
 }
 
 // refuseForeign refuses a cluster that already runs an External Secrets
@@ -126,7 +154,8 @@ func refuseForeign(ctx context.Context, w io.Writer, o plugin.Options) error {
 }
 
 func deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
-	if err := requireRDS(ctx, w, o); err != nil {
+	helm, err := requireRDS(ctx, w, o)
+	if err != nil {
 		return err
 	}
 	if err := refuseForeign(ctx, w, o); err != nil {
@@ -155,16 +184,22 @@ func deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
 		return err
 	}
 
-	fmt.Fprintf(w, "SecretStore %s and ExternalSecret %s in %s\n", secretStore, externalSecret, ateNS)
-	es, err := render(externalSecretYAML, o)
+	tmpl, names := externalSecretYAML, []string{externalSecret}
+	if helm {
+		tmpl, names = externalSecretHelmYAML, []string{externalSecretOwner, externalSecretReadWrite}
+	}
+	fmt.Fprintf(w, "SecretStore %s and ExternalSecret %s in %s\n", secretStore, strings.Join(names, ", "), ateNS)
+	es, err := render(tmpl, o)
 	if err != nil {
 		return err
 	}
 	if err := kubectl(ctx, w, o, []byte(es), "apply", "-f", "-"); err != nil {
 		return err
 	}
-	if err := kubectl(ctx, w, o, nil, "-n", ateNS, "wait", "externalsecret", externalSecret, "--for=condition=Ready", "--timeout=3m"); err != nil {
-		return fmt.Errorf("ExternalSecret %s/%s is not Ready (kubectl -n %s describe externalsecret %s): %w", ateNS, externalSecret, ateNS, externalSecret, err)
+	for _, name := range names {
+		if err := kubectl(ctx, w, o, nil, "-n", ateNS, "wait", "externalsecret", name, "--for=condition=Ready", "--timeout=3m"); err != nil {
+			return fmt.Errorf("ExternalSecret %s/%s is not Ready (kubectl -n %s describe externalsecret %s): %w", ateNS, name, ateNS, name, err)
+		}
 	}
 
 	fmt.Fprintf(w, "ESO Reloader %s in namespace %s\n", reloaderVersion, reloaderNS)
