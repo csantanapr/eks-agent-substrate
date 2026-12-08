@@ -223,6 +223,9 @@ func TestCreateClusterTagsEverything(t *testing.T) {
 	}
 	for id, v := range f.lts {
 		ec2[id] = v.lt.Tags
+		if len(v.versions) == 0 { // EKS's eks-<uuid> copy: only its own tags at launch
+			continue
+		}
 		for _, s := range v.versions[0].TagSpecifications {
 			check(id+" launches "+string(s.ResourceType), ec2TagMap(s.Tags))
 		}
@@ -230,7 +233,10 @@ func TestCreateClusterTagsEverything(t *testing.T) {
 			t.Errorf("%s tags %d resource types at launch, want instance, volume, network-interface", id, len(v.versions[0].TagSpecifications))
 		}
 	}
-	if len(ec2) != 1+6+1+1+1+3+2+1+3 { // vpc, subnets, igw, eip, nat, route tables (main+2), SGs (default+cluster), acl, LTs
+	for id, v := range f.fleets {
+		ec2[id] = v.Tags
+	}
+	if len(ec2) != 1+6+1+1+1+3+2+1+3+3+3 { // vpc, subnets, igw, eip, nat, route tables (main+2), SGs (default+cluster), acl, LTs, EKS's LTs, EKS's fleets
 		t.Errorf("checked %d EC2 resources", len(ec2))
 	}
 	for id, tags := range ec2 {

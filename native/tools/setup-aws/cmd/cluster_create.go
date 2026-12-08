@@ -835,11 +835,16 @@ func filter(name string, values ...string) ec2types.Filter {
 // group), which cannot be tagged at create time. It writes only when a tag
 // is missing or different.
 func (r *clusterRun) addMissingTags(ctx context.Context, what, id string, have []ec2types.Tag) error {
+	return r.ensureTags(ctx, what, id, have, r.tags)
+}
+
+// ensureTags gives the EC2 resource id the tags of want that it lacks.
+func (r *clusterRun) ensureTags(ctx context.Context, what, id string, have []ec2types.Tag, want map[string]string) error {
 	cur := ec2TagMap(have)
 	var add []ec2types.Tag
-	for _, k := range sortedKeys(r.tags) {
-		if cur[k] != r.tags[k] {
-			add = append(add, ec2types.Tag{Key: aws.String(k), Value: aws.String(r.tags[k])})
+	for _, k := range sortedKeys(want) {
+		if cur[k] != want[k] {
+			add = append(add, ec2types.Tag{Key: aws.String(k), Value: aws.String(want[k])})
 		}
 	}
 	if len(add) == 0 {
