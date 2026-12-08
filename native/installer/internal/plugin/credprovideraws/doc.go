@@ -13,9 +13,11 @@
 //   - AWS half (setup-aws's plugin_credprovider_aws.go): the provider's Pod
 //     Identity role, which may read only this deployment's secrets under ate/
 //     tagged ate.dev/injectable=true; one injectable probe secret and one
-//     without the tag; the two ECR repositories.
-//   - Deploy: builds the provider (from its repository at a pinned commit)
-//     and Substrate's e2e probe in Go, pushes both to ECR with an in-memory
+//     without the tag; the probe's ECR repository.
+//   - Deploy: takes the provider from a release of its repository
+//     (CREDPROVIDER_TAG, default v0.1.1): the multi-arch image on ghcr.io,
+//     pinned by digest, and the manifests of the same tag. It builds
+//     Substrate's e2e probe in Go and pushes it to ECR with an in-memory
 //     token, applies the default-deny secret policy and the provider (mTLS,
 //     only the egress gateway may call it), and makes two probe atespaces:
 //     one the policy grants, one it does not.

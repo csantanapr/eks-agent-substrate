@@ -59,7 +59,9 @@ from `native/`, in the background with a log file, and read the tail. Set
   ConfigMap `kube-system/substrate-eks-plugins`, and later control plane
   deploys keep it.
 - Plugins: `llm-gateway` (default), `efs`, `s3files` (needs `efs`),
-  `credprovider-aws`, `db-rotation` (needs RDS), `openclaw` (needs `efs`;
+  `credprovider-aws` (the provider is the GHCR image of fork release `v0.1.1`,
+  pinned by digest; `CREDPROVIDER_TAG` picks another release tag),
+  `db-rotation` (needs RDS), `openclaw` (needs `efs`;
   its public images are always-on-agent `v1.1.0`'s, pinned by digest;
   `OPENCLAW_TAG` picks another release tag, resolved to digests at install
   time, and `OPENCLAW_*_IMAGE` replace one image, pinned too), `mode3`, `mode3-iso` (needs Auto Mode, or

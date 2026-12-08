@@ -18,8 +18,8 @@ import (
 // The credprovider-aws plugin's AWS half, made and deleted here: the
 // provider's Pod Identity role, which may read only this deployment's
 // secrets under ate/ tagged ate.dev/injectable=true; the
-// two probe secrets, one injectable and one not; and the ECR repositories the
-// installer pushes the provider and probe images to. The installer's
+// two probe secrets, one injectable and one not; and the ECR repository the
+// installer pushes the probe image to. The installer's
 // credprovideraws package uses the same names.
 const (
 	cpNamespace      = "ate-system"
@@ -29,7 +29,15 @@ const (
 )
 
 // cpRepositories are under <cluster>/, which the core teardown also deletes.
-const cpRepositories = "asm-credential-provider credprovider-probe"
+// Only the probe is pushed to ECR: the provider's image is the fork's GHCR
+// release image.
+const cpRepositories = "credprovider-probe"
+
+// cpLegacyRepositories were made by installer release v2.4.0 and earlier,
+// which pushed the provider here. Nothing creates them now; delete and
+// inventory still cover them, so a cluster set up with v2.4.0 loses its old
+// repository when the plugin is deleted.
+const cpLegacyRepositories = "asm-credential-provider"
 
 // cpSecretNames are the injectable secret and the one without the tag. They
 // carry the cluster name, so clusters in one account and Region do not share
@@ -63,7 +71,7 @@ var cpRetry = struct {
 
 func init() {
 	registerPlugin(pluginDef{ID: "credprovider-aws",
-		Short:  "Create the Secrets Manager credential provider's IAM role, probe secrets and ECR repositories",
+		Short:  "Create the Secrets Manager credential provider's IAM role, probe secrets and ECR repository",
 		Create: func(ctx context.Context, e *env) error { return e.createCredprovider(ctx) },
 		Teardown: func(e *tdEnv) []pluginStep {
 			inj, unt := cpSecretNames(e.n.Cluster)
@@ -220,13 +228,13 @@ func (e *tdEnv) cpSecretTargets(ctx context.Context, names ...string) ([]tdTarge
 // cpRepoNames are the full names of the plugin's repositories.
 func (e *tdEnv) cpRepoNames() map[string]bool {
 	m := map[string]bool{}
-	for _, r := range strings.Fields(cpRepositories) {
+	for _, r := range strings.Fields(cpRepositories + " " + cpLegacyRepositories) {
 		m[e.n.ECRPrefix+"/"+r] = true
 	}
 	return m
 }
 
-// cpRepositoryTargets deletes the plugin's two repositories with their images.
+// cpRepositoryTargets deletes the plugin's repositories (the probe's and the legacy provider's) with their images.
 func (e *tdEnv) cpRepositoryTargets(ctx context.Context) ([]tdTarget, []string, error) {
 	repos, err := e.repositories(ctx)
 	if err != nil {
