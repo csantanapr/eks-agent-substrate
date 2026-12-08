@@ -76,6 +76,7 @@ func init() {
 		SetupAWS: true,
 		Needs:    plugin.Needs{CredentialProviders: []string{providerJSON}},
 		Nodes:    []string{"system", "gvisor"}, // the provider, and the probe pool
+		Check:    checkSettings,
 		Deploy:   Deploy,
 		Verify:   Verify,
 		Remove:   Remove,
@@ -192,11 +193,20 @@ func (k ate) actorNames(ctx context.Context, space string) ([]string, error) {
 
 // ---- Deploy ---------------------------------------------------------------
 
-// Deploy makes the plugin's Kubernetes half, after its AWS half: the images,
-// the secret policy, the provider (mTLS, egress gateway only), then the probe
+// Deploy makes the plugin's Kubernetes half, after its AWS half: the probe
+// image (the provider's is the GHCR release image), the secret policy, the provider (mTLS, egress gateway only), then the probe
 // atespaces Verify uses. The control plane install already registered the
 // provider with the egress gateway (Needs).
 func Deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
+	// First: a tag with no image stops the run before any AWS or kubectl call.
+	rel, err := providerRelease(ctx, os.LookupEnv)
+	if err != nil {
+		return err
+	}
+	src := sourceDir(o.TreeRoot, rel.tag)
+	if err := fetchSource(ctx, w, src, rel.tag, rel.commit); err != nil {
+		return fmt.Errorf("fetch the provider source: %w", err)
+	}
 	ac, account, _, err := caller(ctx, o)
 	if err != nil {
 		return err
@@ -209,11 +219,11 @@ func Deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
 	if err != nil {
 		return err
 	}
-	provider, probe, err := images(ctx, w, o, ac, arch)
+	probe, err := probeImage(ctx, w, o, ac, arch)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(w, "  provider image "+provider)
+	fmt.Fprintln(w, "  provider image "+rel.image)
 	fmt.Fprintln(w, "  probe image "+probe)
 
 	policy, err := renderPolicy(account, o.Region)
@@ -224,10 +234,10 @@ func Deploy(ctx context.Context, w io.Writer, o plugin.Options) error {
 		return err
 	}
 	var base bytes.Buffer
-	if err := plugin.Kubectl(ctx, w, o, nil, &base, "kustomize", filepath.Join(sourceDir(o.TreeRoot), "config")); err != nil {
+	if err := plugin.Kubectl(ctx, w, o, nil, &base, "kustomize", filepath.Join(src, "config")); err != nil {
 		return err
 	}
-	m, err := providerManifest(base.Bytes(), provider, sha(policy))
+	m, err := providerManifest(base.Bytes(), rel.image, sha(policy))
 	if err != nil {
 		return err
 	}
@@ -291,17 +301,18 @@ func renderPolicy(account, region string) (string, error) {
 	return out, nil
 }
 
-// nodeArch is the one CPU architecture of the system and gvisor nodes, where
-// the provider and the probe actors run: the nodes', and for a pool that is
-// a Karpenter NodePool, the one the NodePool requires (o.PoolArchs), which
-// holds also when the pool has no node at the moment.
+// nodeArch is the one CPU architecture of the gvisor nodes, where the probe
+// actors run: the nodes', and for a pool that is a Karpenter NodePool, the
+// one the NodePool requires (o.PoolArchs), which holds also when the pool
+// has no node at the moment. The provider's image is multi-arch and runs on
+// the system nodes whatever their architecture.
 func nodeArch(ctx context.Context, w io.Writer, o plugin.Options) (string, error) {
 	var out bytes.Buffer
-	sel := poolLabel + " in (system,gvisor)"
+	sel := poolLabel + "=gvisor"
 	if err := plugin.Kubectl(ctx, w, o, nil, &out, "get", "nodes", "-l", sel, "-o", `jsonpath={.items[*].metadata.labels.kubernetes\.io/arch}`); err != nil {
 		return "", err
 	}
-	archs := append(strings.Fields(out.String()), plugin.ArchsOf(o.PoolArchs, "system", "gvisor")...)
+	archs := append(strings.Fields(out.String()), plugin.ArchsOf(o.PoolArchs, "gvisor")...)
 	archs = slices.Compact(slices.Sorted(slices.Values(archs)))
 	switch len(archs) {
 	case 0:
@@ -309,17 +320,18 @@ func nodeArch(ctx context.Context, w io.Writer, o plugin.Options) (string, error
 	case 1:
 		return archs[0], nil
 	}
-	// shortcut: one single-architecture image per binary; push an index if
-	// the node groups ever need to differ.
-	return "", fmt.Errorf("the nodes labeled %s are %s: the images are built for one architecture", sel, strings.Join(archs, " and "))
+	// shortcut: one single-architecture probe image; push an index if the
+	// gvisor node groups ever need to differ.
+	return "", fmt.Errorf("the nodes labeled %s are %s: the probe image is built for one architecture", sel, strings.Join(archs, " and "))
 }
 
 // providerManifest is the provider's kustomize base with the EKS edits:
-// the ECR image, the system node group and its taint, and the policy's hash,
+// the release image, the system node group and its taint, and the policy's hash,
 // so a policy change rolls the pods. The provider takes its Region from
 // AWS_REGION and its role from its Pod Identity association, which EKS sets
 // for the pod, so the manifest sets neither. The base must have exactly one
-// Deployment with one container on a ko:// image.
+// Deployment with one container on a ko:// image (the release's config/ keeps the ko:// reference; the manifest
+// asset resolves it, this installer swaps it).
 func providerManifest(base []byte, image, policySum string) ([]byte, error) {
 	nodes, err := kio.FromBytes(base)
 	if err != nil {

@@ -26,47 +26,42 @@ import (
 	"github.com/csantanapr/eks-agent-substrate/native/installer/internal/plugin"
 )
 
-// The plugin's two images, built here in Go without docker and pushed to
-// the plugin's ECR repositories (setup-aws plugin credprovider-aws makes
-// them) the way the counter demo's image is (demo/image.go): a static binary
-// at ko's path on a base pinned by digest, pushed with an in-memory ECR
-// token. Nothing runs docker or writes a docker config.
+// The probe image, built here in Go without docker and pushed to the plugin's
+// ECR repository (setup-aws plugin credprovider-aws makes it) the way the
+// counter demo's image is (demo/image.go): a static binary at ko's path on a
+// base pinned by digest, pushed with an in-memory ECR token. Nothing runs
+// docker or writes a docker config. The provider's image is not built here:
+// it is the fork's GHCR release image (release.go).
 //
 // shortcut: image.go's layer, image and push helpers mirror demo/image.go's
 // unexported ones; move both to one shared package if a third plugin needs them.
 
-// The provider's source: the credprovider-aws-secrets-manager repository at a
-// pinned commit, fetched into the installer's tree cache.
 const (
-	SourceRepo   = "https://github.com/csantanapr/credprovider-aws-secrets-manager.git"
-	SourceCommit = "c623c31fbe7cb23bca145fc8f5b5aa210b79ca2d"
-	providerPkg  = "./cmd/asm-credential-provider"
-	providerBin  = "/ko-app/asm-credential-provider"
-	// providerKoPkg is providerPkg as .ko.yaml names it: the module path and
-	// the command.
-	providerKoPkg = "plugins.go.ate.dev/credprovider-aws-secrets-manager/cmd/asm-credential-provider"
-	// providerUser is the Dockerfile's USER, the distroless nonroot ids.
-	providerUser = "65532:65532"
-	probePkg     = "go.ate.dev/substrate/internal/e2e/fixtures/probe"
-	probeBin     = "/ko-app/probe"
+	probePkg = "go.ate.dev/substrate/internal/e2e/fixtures/probe"
+	probeBin = "/ko-app/probe"
 )
 
-// sourceDir is where the pinned source is cached, beside the Substrate trees.
-func sourceDir(treeRoot string) string {
-	return filepath.Join(treeRoot, "credprovider-aws-secrets-manager-"+SourceCommit[:12])
+// sourceDir is where the release's source is cached, beside the Substrate
+// trees.
+func sourceDir(treeRoot, tag string) string {
+	return filepath.Join(treeRoot, "credprovider-aws-secrets-manager-"+tag)
 }
 
 // completeMarker marks a finished fetch, as the Substrate trees' does.
 const completeMarker = ".substrate-eks-complete"
 
-// fetchSource clones SourceRepo at SourceCommit into dir unless a finished
-// fetch is there: a shallow fetch of the commit into a staging directory,
-// checked to be that commit, then renamed into place.
-func fetchSource(ctx context.Context, w io.Writer, dir string) error {
+// fetchSource clones SourceRepo at tag into dir unless a finished fetch is
+// there: a shallow fetch of the tag into a staging directory, checked to be
+// commit when commit is not empty, then renamed into place. The manifests in
+// the source belong to the release the image comes from.
+//
+// shortcut: a cached directory is trusted by its tag; a moved tag (only
+// possible for a non-default CREDPROVIDER_TAG) needs the cache removed.
+func fetchSource(ctx context.Context, w io.Writer, dir, tag, commit string) error {
 	if _, err := os.Stat(filepath.Join(dir, completeMarker)); err == nil {
 		return nil
 	}
-	fmt.Fprintf(w, "  fetching %s at %s\n", SourceRepo, SourceCommit[:12])
+	fmt.Fprintf(w, "  fetching %s at %s\n", SourceRepo, tag)
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
@@ -77,7 +72,7 @@ func fetchSource(ctx context.Context, w io.Writer, dir string) error {
 	defer os.RemoveAll(stage)
 	for _, argv := range [][]string{
 		{"git", "init", "--quiet"},
-		{"git", "fetch", "--quiet", "--depth", "1", SourceRepo, SourceCommit},
+		{"git", "fetch", "--quiet", "--depth", "1", SourceRepo, "refs/tags/" + tag},
 		{"git", "checkout", "--quiet", "FETCH_HEAD"},
 	} {
 		if err := plugin.Exec(ctx, w, plugin.Cmd{Dir: stage, Argv: argv}); err != nil {
@@ -88,8 +83,8 @@ func fetchSource(ctx context.Context, w io.Writer, dir string) error {
 	if err := plugin.Exec(ctx, w, plugin.Cmd{Dir: stage, Stdout: &head, Argv: []string{"git", "rev-parse", "HEAD"}}); err != nil {
 		return err
 	}
-	if got := strings.TrimSpace(head.String()); got != SourceCommit {
-		return fmt.Errorf("fetched %s, not %s", got, SourceCommit)
+	if got := strings.TrimSpace(head.String()); commit != "" && got != commit {
+		return fmt.Errorf("tag %s is at %s, not %s", tag, got, commit)
 	}
 	if err := os.WriteFile(filepath.Join(stage, completeMarker), nil, 0o644); err != nil {
 		return err
@@ -100,8 +95,7 @@ func fetchSource(ctx context.Context, w io.Writer, dir string) error {
 	return os.Rename(stage, dir)
 }
 
-// koBase is the base image a .ko.yaml (the Substrate tree's, or the provider's)
-// gives pkg
+// koBase is the base image the Substrate tree's .ko.yaml gives pkg
 // (baseImageOverrides, else defaultBaseImage), which must carry a digest.
 func koBase(koYAML []byte, pkg string) (string, error) {
 	n, err := yaml.Parse(string(koYAML))
@@ -125,14 +119,9 @@ func koBase(koYAML []byte, pkg string) (string, error) {
 	return base, nil
 }
 
-// goEnv builds static binaries with the local toolchain. The Substrate tree
-// is vendored; the provider's modules come straight from their source
-// (proxy.golang.org is unreachable on some build hosts), checked against its
-// go.sum.
-var (
-	treeGoEnv   = []string{"GOTOOLCHAIN=local", "GOFLAGS=-mod=vendor", "CGO_ENABLED=0"}
-	sourceGoEnv = []string{"GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOPROXY=direct", "GOSUMDB=off", "CGO_ENABLED=0"}
-)
+// treeGoEnv builds static binaries with the local toolchain; the Substrate
+// tree is vendored.
+var treeGoEnv = []string{"GOTOOLCHAIN=local", "GOFLAGS=-mod=vendor", "CGO_ENABLED=0"}
 
 // image is one image to build and push.
 type image struct {
@@ -277,45 +266,26 @@ var pinRelease = func(ctx context.Context, tagged string) (string, error) {
 	return tagged + "@" + d.Digest.String(), nil
 }
 
-// images builds and pushes the provider and probe images for arch.
-func images(ctx context.Context, w io.Writer, o plugin.Options, ac aws.Config, arch string) (provider, probe string, err error) {
-	src := sourceDir(o.TreeRoot)
-	if err := fetchSource(ctx, w, src); err != nil {
-		return "", "", fmt.Errorf("fetch the provider source: %w", err)
-	}
-	pko, err := os.ReadFile(filepath.Join(src, ".ko.yaml"))
-	if err != nil {
-		return "", "", err
-	}
-	pbase, err := koBase(pko, providerKoPkg)
-	if err != nil {
-		return "", "", err
-	}
+// probeImage builds and pushes the probe image for arch.
+func probeImage(ctx context.Context, w io.Writer, o plugin.Options, ac aws.Config, arch string) (string, error) {
 	tree := o.Tree
 	ko, err := os.ReadFile(filepath.Join(tree, ".ko.yaml"))
 	if err != nil {
-		return "", "", fmt.Errorf("no substrate %s tree at %s; turn on Substrate first: %w", o.Tag, tree, err)
+		return "", fmt.Errorf("no substrate %s tree at %s; turn on Substrate first: %w", o.Tag, tree, err)
 	}
-	qbase, err := koBase(ko, probePkg)
+	base, err := koBase(ko, probePkg)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	tmp, err := os.MkdirTemp("", "substrate-eks-credprovider-")
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	defer os.RemoveAll(tmp)
-	version := SourceCommit[:12]
-	provider, err = image{dir: src, pkg: providerPkg, entrypoint: providerBin, user: providerUser, env: sourceGoEnv,
-		ldflags: []string{"-s", "-w", "-X", "main.version=" + version}, base: pbase,
-		repo: o.Cluster + "/asm-credential-provider", tag: version}.buildPush(ctx, w, ac, tmp, arch)
-	if err != nil {
-		return "", "", fmt.Errorf("provider image: %w", err)
-	}
-	probe, err = image{dir: tree, pkg: "./internal/e2e/fixtures/probe", entrypoint: probeBin, env: treeGoEnv, base: qbase,
+	probe, err := image{dir: tree, pkg: "./internal/e2e/fixtures/probe", entrypoint: probeBin, env: treeGoEnv, base: base,
 		repo: o.Cluster + "/credprovider-probe", tag: o.Tag}.buildPush(ctx, w, ac, tmp, arch)
 	if err != nil {
-		return "", "", fmt.Errorf("probe image: %w", err)
+		return "", fmt.Errorf("probe image: %w", err)
 	}
-	return provider, probe, nil
+	return probe, nil
 }

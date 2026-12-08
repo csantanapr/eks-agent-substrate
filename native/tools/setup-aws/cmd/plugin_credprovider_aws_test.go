@@ -86,7 +86,7 @@ const (
 )
 
 // Create makes the role (only tagged, owned secrets under ate/), the two
-// secrets (only the first injectable) and the two repositories, all
+// secrets (only the first injectable) and the probe repository, all
 // owner-tagged; --plan writes nothing and a rerun creates nothing.
 func TestCredproviderCreate(t *testing.T) {
 	d := pluginDefs["credprovider-aws"]
@@ -123,10 +123,12 @@ func TestCredproviderCreate(t *testing.T) {
 	if sm.values[cpInj] == sm.values[cpUnt] {
 		t.Error("the two secrets have one value")
 	}
-	for _, r := range []string{"demo/asm-credential-provider", "demo/credprovider-probe"} {
-		if !f.repos[r] || f.repoTags[r][OwnerTagKey] != "demo.us-west-2" {
-			t.Errorf("repository %s: %v", r, f.repoTags[r])
-		}
+	if !f.repos["demo/credprovider-probe"] || f.repoTags["demo/credprovider-probe"][OwnerTagKey] != "demo.us-west-2" {
+		t.Errorf("probe repository: %v", f.repoTags["demo/credprovider-probe"])
+	}
+	// The provider's image is the GHCR release image: no ECR repository for it.
+	if f.repos["demo/asm-credential-provider"] {
+		t.Error("Create made the provider's ECR repository")
 	}
 	v := sm.values[cpInj]
 	f.writes, sm.writes = nil, nil
@@ -182,7 +184,8 @@ func TestRandomToken(t *testing.T) {
 }
 
 // Both directions for `setup-aws plugin credprovider-aws --delete`: it
-// deletes the association, role, both secrets and both repositories and
+// deletes the association, role, both secrets and both repositories (the
+// legacy provider repository of v2.4.0 clusters too) and
 // leaves every other resource; a secret of another owner stops it first.
 func TestCredproviderDelete(t *testing.T) {
 	d := pluginDefs["credprovider-aws"]

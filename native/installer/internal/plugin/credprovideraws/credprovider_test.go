@@ -141,12 +141,12 @@ func TestBases(t *testing.T) {
 
 // The image runs the binary at ko's path as the given user.
 func TestWithApp(t *testing.T) {
-	img, err := withApp(empty.Image, []byte("bin"), providerBin, providerUser)
+	img, err := withApp(empty.Image, []byte("bin"), probeBin, "65532:65532")
 	if err != nil {
 		t.Fatal(err)
 	}
 	cf, _ := img.ConfigFile()
-	if len(cf.Config.Entrypoint) != 1 || cf.Config.Entrypoint[0] != providerBin || cf.Config.User != providerUser {
+	if len(cf.Config.Entrypoint) != 1 || cf.Config.Entrypoint[0] != probeBin || cf.Config.User != "65532:65532" {
 		t.Errorf("config = %+v", cf.Config)
 	}
 	ls, _ := img.Layers()
@@ -154,7 +154,7 @@ func TestWithApp(t *testing.T) {
 		t.Errorf("%d layers", len(ls))
 	}
 	a, _ := img.Digest()
-	img2, _ := withApp(empty.Image, []byte("bin"), providerBin, providerUser)
+	img2, _ := withApp(empty.Image, []byte("bin"), probeBin, "65532:65532")
 	if b, _ := img2.Digest(); a != b {
 		t.Error("the same binary gave two digests")
 	}
