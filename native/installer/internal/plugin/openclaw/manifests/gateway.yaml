@@ -115,6 +115,31 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
+        # The nested emptyDir mounts below (.openclaw/extensions, .openclaw/cache)
+        # make the container runtime create .openclaw on the claim as root, after
+        # the kubelet has applied fsGroup, so on a block volume such as EBS it is
+        # root:1000 mode 2755 and the gateway (uid 1000) cannot create
+        # .openclaw/state. This init container runs first, as root, mounts only
+        # the claim (so it creates nothing itself) and hands .openclaw to uid 1000,
+        # which OpenClaw requires of its state directory. It also repairs a claim
+        # an earlier crash left that way. On EFS the access point already owns it.
+        - name: fix-state-ownership
+          image: REPLACE_WITH_GATEWAY_IMAGE@REPLACE_WITH_GATEWAY_DIGEST
+          command: ["sh", "-c"]
+          args:
+            - mkdir -p /home/node/state/.openclaw && chown 1000:1000 /home/node/state/.openclaw
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            runAsGroup: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN"]
+          volumeMounts:
+            - name: openclaw-home
+              mountPath: /home/node/state
         # The order matters: refresh the substrate plugin's schema, copy the
         # config, then register the plugin against it. The WhatsApp plugin is
         # installed only when INSTALL_WHATSAPP is true, which the installer
